@@ -3,6 +3,7 @@
 A habit tracker and to-do list for Android phones and the Pixel Watch, in the same Material 3 Expressive style as Budget Tracker.
 It's modeled on Pixel Habit Tracker & Tasks, with extra features taken from Loop, HabitKit, HabitNow, Habitify and Quitzilla.
 
+- Status: version 1.0.0, in closed testing on Google Play (review in progress)
 - Package name (phone and watch): `app.apogeehabits.android`
 - Privacy policy: https://apps.spacecuriosity.com/apogee/privacy/
 - Delete your account: in the app under Settings → Privacy & about → Delete account and backup, or see https://apps.spacecuriosity.com/apogee/delete-account/
@@ -88,19 +89,20 @@ Gradle, Kotlin and Compose versions match Budget Tracker (AGP 8.10.1, Kotlin 2.1
 2. **Firebase (Google sign-in only).**
    - Create a new Firebase project, or add an Android app to an existing project, using the package name.
    - Turn on **Authentication → Google**.
-   - Add the SHA-1 fingerprints: debug, upload key and, later, the Play signing key.
+   - Add the SHA-1 fingerprints: debug, upload key and the Play app-signing key.
    - Download `google-services.json` into `app/`.
    - Without this file the app still builds and runs; it just has no sign-in.
 3. **Google Cloud** (in the same project):
    - Enable the **Google Drive API**.
-   - On the OAuth consent screen, add the `.../auth/drive.appdata` scope. This is the same thing you did for Budget Tracker receipts.
+   - On the OAuth consent screen, add the `.../auth/drive.appdata` scope.
 4. **Build.**
    - Open the folder in Android Studio and run the `app` configuration on your Pixel.
    - For the watch: run the `wear` configuration on the Pixel Watch (pair it with Wi-Fi debugging). It must be signed with the same key as the phone app.
-5. **Before Play:**
+5. **Release signing.** Release builds are signed with an upload key that is **not** in this repository. Keep your keystore and `keystore.properties` out of Git (both are in `.gitignore`). Play App Signing holds the final app-signing key.
+6. **Play Console checklist:**
    - Publish the privacy policy and delete-account pages at the two links above (they're also in `ui/SettingsScreen.kt → Links`).
-   - In Play Console, fill in the **Health apps declaration** with the permissions read: steps, exercise, sleep, hydration, distance, active calories, nutrition and background read. Also declare the one write permission: hydration.
-   - Data safety: no data collected by the developer. Crash logs are sent if Crashlytics is on.
+   - Health apps declaration: describe the permissions read (steps, exercise, sleep, hydration, distance, active calories, nutrition and background read) and the one write permission, hydration.
+   - Data safety: Google sign-in is optional. When used, name, email and a user ID are collected for app functionality and account management, and crash logs and diagnostics are collected. Nothing is shared or sold, and there are no ads.
    - Upload the watch bundle under the Wear OS form factor. Its versionCode is the phone's + 100000.
 
 ## Not in v1 (good next steps)
