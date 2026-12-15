@@ -138,6 +138,14 @@ fun SettingsScreen(vm: AppViewModel, notify: Notify) {
         healthGranted = granted.size
         if (granted.isNotEmpty()) { Prefs.setHealthOn(context, true); Health.schedule(context); scope.launch { Health.sync(context) } }
     }
+    val writeWaterPerm = rememberLauncherForActivityResult(Health.requestContract()) { granted ->
+        healthGranted = granted.size.coerceAtLeast(healthGranted)
+        if (Health.writeWaterPermission() in granted) {
+            Prefs.setHealthWriteWater(context, true)
+            scope.launch { Health.pushWater(context) }
+            notify("Water you log will go to Health Connect", null)
+        } else notify("Health Connect didn't allow writing water", null)
+    }
     val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val exportJson = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         uri ?: return@rememberLauncherForActivityResult
@@ -347,6 +355,16 @@ fun SettingsScreen(vm: AppViewModel, notify: Notify) {
             if (status == Health.Status.READY && healthGranted > 0) SettingRow(Icons24.DOWNLOAD, "Refresh now", "Read today's numbers again", onClick = {
                 scope.launch { Health.sync(context); notify("Updated from Health Connect", null) }
             })
+            if (status == Health.Status.READY && healthGranted > 0) SwitchRow(
+                Icons24.HEALTH, "Send water to Health Connect", "Water you log here also shows in Google Health and other apps",
+                Prefs.healthWriteWater,
+            ) { on ->
+                if (!on) Prefs.setHealthWriteWater(context, false)
+                else scope.launch {
+                    if (Health.writeWaterPermission() in Health.granted(context)) { Prefs.setHealthWriteWater(context, true); Health.pushWater(context) }
+                    else writeWaterPerm.launch(setOf(Health.writeWaterPermission(), Health.permissionFor(app.apogeehabits.core.HealthSource.WATER)!!))
+                }
+            }
             val w = watches
             SettingRow(
                 Icons24.WATCH, "Pixel Watch",

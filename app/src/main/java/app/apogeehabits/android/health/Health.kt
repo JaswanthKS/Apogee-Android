@@ -31,6 +31,9 @@ import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.HydrationRecord
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.StepsRecord
+import androidx.health.connect.client.records.metadata.Metadata
+import androidx.health.connect.client.request.ReadRecordsRequest
+import androidx.health.connect.client.units.Volume
 import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import androidx.work.CoroutineWorker
@@ -52,7 +55,8 @@ import java.util.concurrent.TimeUnit
 /**
  * Health Connect: steps, exercise, sleep, water, distance and active calories fill amount habits on their own.
  * The Pixel Watch (through the Fitbit / Google Health app), Samsung Health, Google Fit and others write there.
- * Read only, and only the kinds of data a habit is set to follow.
+ * Reads only the kinds of data a habit is set to follow. The one thing it writes, and only when the person turns it on,
+ * is the water they log in the app (see [pushWater]).
  */
 object Health {
     private const val PROVIDER = "com.google.android.apps.healthdata"
@@ -67,6 +71,8 @@ object Health {
         HealthSource.DISTANCE -> HealthPermission.getReadPermission(DistanceRecord::class)
         HealthSource.ACTIVE_CALORIES -> HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class)
     }
+
+    fun writeWaterPermission(): String = HealthPermission.getWritePermission(HydrationRecord::class)
 
     enum class Status { READY, NOT_INSTALLED, NEEDS_UPDATE, UNSUPPORTED }
 
@@ -148,6 +154,61 @@ object Health {
         }
     }
 
+    /**
+     * Sends the water logged in Apogee to Health Connect, for the first water habit, today and yesterday.
+     * One record per day, owned by Apogee: its size is the day's total minus what other apps wrote, so running this
+     * again changes nothing, and lowering the number in the app lowers the record. Other apps' water is never touched.
+     */
+    suspend fun pushWater(context: Context) {
+        val c = context.applicationContext
+        Prefs.load(c)
+        if (!Prefs.healthWriteWater || status(c) != Status.READY) return
+        val granted = granted(c)
+        if (writeWaterPermission() !in granted || permissionFor(HealthSource.WATER) !in granted) return
+        Store.awaitReady(c)
+        val d = Store.data.value
+        val habit = d.activeHabits.firstOrNull { it.isAuto && it.health == HealthSource.WATER } ?: return
+        val client = HealthConnectClient.getOrCreate(c)
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now(zone)
+        for (k in 0..1) {
+            val day = today.minusDays(k.toLong())
+            if (day.isBefore(habit.startDate)) continue
+            writeWaterDay(c, client, day, d.entry(habit.id, day)?.value ?: 0.0, zone)
+        }
+    }
+
+    private suspend fun writeWaterDay(c: Context, client: HealthConnectClient, day: LocalDate, total: Double, zone: ZoneId) {
+        val dayStart = day.atStartOfDay(zone).toInstant()
+        val dayEnd = day.plusDays(1).atStartOfDay(zone).toInstant()
+        val id = "apogee-water-$day"
+        val records = client.readRecords(
+            ReadRecordsRequest(HydrationRecord::class, timeRangeFilter = TimeRangeFilter.between(dayStart, dayEnd), pageSize = 1000),
+        ).records
+        val others = records.filter { it.metadata.dataOrigin.packageName != c.packageName }.sumOf { it.volume.inMilliliters }
+        val mine = records.firstOrNull { it.metadata.clientRecordId == id }
+        val wanted = Math.round((total - others).coerceAtLeast(0.0))
+        if (wanted < 1) {
+            if (mine != null) client.deleteRecords(HydrationRecord::class, emptyList(), listOf(id))
+            return
+        }
+        if (mine != null && Math.round(mine.volume.inMilliliters) == wanted) return
+        val now = Instant.now()
+        val end = if (day == LocalDate.now(zone)) now else day.atTime(12, 0).atZone(zone).toInstant()
+        val start = end.minusSeconds(60)
+        if (start.isBefore(dayStart)) return
+        val offset = zone.rules.getOffset(start)
+        client.insertRecords(
+            listOf(
+                HydrationRecord(
+                    startTime = start, startZoneOffset = offset, endTime = end, endZoneOffset = zone.rules.getOffset(end),
+                    volume = Volume.milliliters(wanted.toDouble()),
+                    metadata = Metadata.manualEntry(clientRecordId = id, clientRecordVersion = System.currentTimeMillis()),
+                ),
+            ),
+        )
+    }
+
     /** Every 30 minutes, so the widgets, reminders and the watch see new steps without opening the app. */
     fun schedule(context: Context) {
         val work = PeriodicWorkRequestBuilder<HealthWorker>(30, TimeUnit.MINUTES).build()
@@ -178,7 +239,7 @@ class HealthRationaleActivity : ComponentActivity() {
                     ) {
                         Text("How Apogee uses health data", fontSize = 24.sp, fontWeight = FontWeight.Bold)
                         Text(
-                            "Apogee only reads the kinds of data you choose for a habit, such as steps, exercise minutes, " +
+                            "Apogee reads the kinds of data you choose for a habit, such as steps, exercise minutes, " +
                                 "sleep, water, distance or active calories, so those habits fill in on their own.",
                             fontSize = 16.sp,
                         )
@@ -189,8 +250,10 @@ class HealthRationaleActivity : ComponentActivity() {
                             fontSize = 16.sp,
                         )
                         Text(
-                            "Apogee never writes to Health Connect. You can remove its access at any time in Health Connect " +
-                                "or in your phone's settings; habits then go back to being filled in by hand.",
+                            "Apogee writes only one thing to Health Connect, and only if you turn it on in Settings: the water " +
+                                "you log in the app, so it shows up in your other health apps. It never changes or deletes data from " +
+                                "other apps. You can remove its access at any time in Health Connect or in your phone's settings; " +
+                                "habits then go back to being filled in by hand.",
                             fontSize = 16.sp,
                         )
                         Button(onClick = { finish() }) { Text("Close") }

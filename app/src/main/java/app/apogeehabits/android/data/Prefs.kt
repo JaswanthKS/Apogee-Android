@@ -42,6 +42,8 @@ object Prefs {
     /** The person saw the welcome page (signed in or chose to skip). */
     var welcomed by mutableStateOf(false); private set
     var healthOn by mutableStateOf(false); private set
+    /** Water logged in the app is also written to Health Connect (off until the person turns it on). */
+    var healthWriteWater by mutableStateOf(false); private set
 
     fun load(context: Context) {
         if (loaded) return
@@ -65,6 +67,7 @@ object Prefs {
         haptics = p.getBoolean("haptics", true)
         welcomed = p.getBoolean("welcomed", false)
         healthOn = p.getBoolean("healthOn", false)
+        healthWriteWater = p.getBoolean("healthWriteWater", false)
     }
 
     private fun defaultCurrency(): String = runCatching {
@@ -98,6 +101,7 @@ object Prefs {
     fun setHaptics(c: Context, v: Boolean) { haptics = v; edit(c) { putBoolean("haptics", v) } }
     fun setWelcomed(c: Context, v: Boolean) { welcomed = v; edit(c) { putBoolean("welcomed", v) } }
     fun setHealthOn(c: Context, v: Boolean) { healthOn = v; edit(c) { putBoolean("healthOn", v) } }
+    fun setHealthWriteWater(c: Context, v: Boolean) { healthWriteWater = v; edit(c) { putBoolean("healthWriteWater", v) } }
 
     /** Is [minute] (after midnight) inside the quiet hours? Handles hours that cross midnight. */
     fun isQuiet(minute: Int): Boolean {

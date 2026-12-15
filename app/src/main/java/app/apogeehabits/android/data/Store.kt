@@ -124,6 +124,7 @@ object Store {
             runCatching { WearSync.publish(app, d) }
             runCatching { Reminders.scheduleAll(app, d) }
             runCatching { DriveBackup.markDirty(app) }
+            runCatching { app.apogeehabits.android.health.Health.pushWater(app) }
         }
     }
 }
