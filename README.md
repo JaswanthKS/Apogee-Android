@@ -24,7 +24,8 @@ It's modeled on Pixel Habit Tracker & Tasks, with extra features taken from Loop
 - **Skip a day** (from Loop): illness or travel never breaks a streak.
 - **Pause** a single habit, or use **Holiday mode** to pause every habit.
 - Fill in or edit any past day, and add notes to any day.
-- **Health Connect**: steps, exercise minutes, sleep, water, distance and active calories fill in amount habits on their own. This covers the Pixel Watch (through Fitbit / Google Health), Samsung Health, Google Fit and other apps.
+- **Health Connect**: steps, exercise minutes, sleep, water, distance, active calories and food (calories, protein, carbs, fat) fill in amount habits on their own. Log meals in Google Health and Apogee reads the totals. This covers the Pixel Watch (through Fitbit / Google Health), Samsung Health, Google Fit and other apps.
+  - Optional: **water you log in Apogee is written back** to Health Connect (Settings → Send water to Health Connect), so it shows in Google Health. Nothing else is written.
 
 **Quit habits** (from Quitzilla)
 - A live clean-time clock, plus money saved and how many were avoided.
@@ -98,7 +99,7 @@ Gradle, Kotlin and Compose versions match Budget Tracker (AGP 8.10.1, Kotlin 2.1
    - For the watch: run the `wear` configuration on the Pixel Watch (pair it with Wi-Fi debugging). It must be signed with the same key as the phone app.
 5. **Before Play:**
    - Publish the privacy policy and delete-account pages at the two links above (they're also in `ui/SettingsScreen.kt → Links`).
-   - In Play Console, fill in the **Health apps declaration** with the permissions read: steps, exercise, sleep, hydration, distance, active calories and background read.
+   - In Play Console, fill in the **Health apps declaration** with the permissions read: steps, exercise, sleep, hydration, distance, active calories, nutrition and background read. Also declare the one write permission: hydration.
    - Data safety: no data collected by the developer. Crash logs are sent if Crashlytics is on.
    - Upload the watch bundle under the Wear OS form factor. Its versionCode is the phone's + 100000.
 
