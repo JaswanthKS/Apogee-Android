@@ -2,6 +2,7 @@ package app.apogeehabits.android.data
 
 import android.content.Context
 import android.util.Log
+import app.apogeehabits.android.health.Health
 import app.apogeehabits.android.wear.WearSync
 import app.apogeehabits.android.widget.Widgets
 import app.apogeehabits.core.AppData
@@ -124,7 +125,7 @@ object Store {
             runCatching { WearSync.publish(app, d) }
             runCatching { Reminders.scheduleAll(app, d) }
             runCatching { DriveBackup.markDirty(app) }
-            runCatching { app.apogeehabits.android.health.Health.pushWater(app) }
+            runCatching { Health.pushWater(app) }
         }
     }
 }
