@@ -38,6 +38,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -74,7 +76,7 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import kotlinx.coroutines.launch
 
-/** Links that go in the Play listing too. Publish both pages before the first Play release. */
+/** Links that go in the Play listing too (pages live in the app-policies repo, served at apps.spacecuriosity.com). */
 object Links {
     const val PRIVACY = "https://apps.spacecuriosity.com/apogee/privacy/"
     const val DELETE_ACCOUNT = "https://apps.spacecuriosity.com/apogee/delete-account/"
@@ -82,7 +84,8 @@ object Links {
 
 @Composable
 private fun Group(title: String, content: @Composable () -> Unit) {
-    Text(title, Modifier.padding(start = 6.dp, top = 14.dp, bottom = 8.dp), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+    if (title.isNotBlank()) Text(title, Modifier.padding(start = 6.dp, top = 14.dp, bottom = 8.dp), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+    else Spacer(Modifier.height(8.dp))
     AppCard(padding = 6.dp) { content() }
 }
 
@@ -131,6 +134,8 @@ fun SettingsScreen(vm: AppViewModel, notify: Notify) {
     var healthGranted by remember { mutableIntStateOf(-1) }
     var watches by remember { mutableStateOf<List<String>?>(null) }
     var widgetPick by remember { mutableStateOf(false) }
+    var page by rememberSaveable { mutableStateOf("") }
+    BackHandler(page != "") { page = "" }
 
     val fail: (Throwable) -> Unit = { t -> busy = null; notify(DriveBackup.describe(t), null) }
     val drive = rememberDriveRunner(fail)
@@ -171,13 +176,43 @@ fun SettingsScreen(vm: AppViewModel, notify: Notify) {
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-        Column(Modifier.padding(top = 12.dp)) {
+        if (page == "") Column(Modifier.padding(top = 12.dp)) {
             Text("Make it yours", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             PageTitle("Settings")
+        } else Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button) { page = "" },
+                contentAlignment = Alignment.Center,
+            ) { PathIcon(Icons24.BACK, MaterialTheme.colorScheme.onSurface, 24.dp, 2f) }
+            Spacer(Modifier.width(8.dp))
+            PageTitle(when (page) {
+                "account" -> "Account & backup"
+                "look" -> "Appearance"
+                "habits" -> "Days & habits"
+                "reminders" -> "Reminders"
+                "devices" -> "Health, watch & widgets"
+                else -> "Privacy & about"
+            })
+        }
+
+        // ---------- hub: one tidy list, each row opens its own page ----------
+        if (page == "") {
+            Spacer(Modifier.height(8.dp))
+            AppCard(padding = 6.dp) {
+                @Composable
+                fun HubRow(id: String, icon: String, title: String, sub: String) =
+                    SettingRow(icon, title, sub, onClick = { page = id }) { PathIcon(Icons24.CHEVRON, MaterialTheme.colorScheme.onSurfaceVariant, 20.dp, 2f) }
+                HubRow("account", Icons24.CLOUD, "Account & backup", account?.email ?: "Sign in, back up to Drive, export")
+                HubRow("look", Icons24.PALETTE, "Appearance", "${Appearance.mode.label} theme, colors")
+                HubRow("habits", Icons24.CALENDAR, "Days & habits", "Week start, time, holiday mode, categories")
+                HubRow("reminders", Icons24.BELL, "Reminders", if (Prefs.nudgeOn) "Evening check-in at ${Prefs.time(Prefs.nudgeAt)}" else "Quiet hours, evening check-in")
+                HubRow("devices", Icons24.HEALTH, "Health, watch & widgets", "Health Connect, Pixel Watch, home screen")
+                HubRow("privacy", Icons24.SHIELD, "Privacy & about", "App lock, privacy policy, version")
+            }
         }
 
         // ---------- account & backup ----------
-        Group("Account & backup") {
+        if (page == "account") Group("") {
             val a = account
             if (a != null) {
                 Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -238,10 +273,15 @@ fun SettingsScreen(vm: AppViewModel, notify: Notify) {
             SettingRow(Icons24.UPLOAD, "Export to a file", "Everything, as a backup file you can keep anywhere", onClick = { AppLock.outForPicker = true; exportJson.launch(FileBackup.fileName("json")) })
             SettingRow(Icons24.DOWNLOAD, "Import from a file", "Bring back an exported backup", onClick = { AppLock.outForPicker = true; importJson.launch(arrayOf("application/json", "text/plain", "*/*")) })
             SettingRow(Icons24.GRID, "Export for spreadsheets (CSV)", "One row per day logged", onClick = { AppLock.outForPicker = true; exportCsv.launch(FileBackup.fileName("csv")) })
+            SettingRow(Icons24.TRASH, "Erase everything on this phone", "Habits, history and tasks (your Drive backup stays)", tint = MaterialTheme.colorScheme.error, onClick = { confirmErase = true })
+            if (account != null) {
+                SettingRow(Icons24.LOGOUT, "Sign out", "Habits stay on this phone", onClick = { scope.launch { Auth.signOut(activity); notify("Signed out", null) } })
+                SettingRow(Icons24.TRASH, "Delete account and backup", "Removes your sign-in and the backup in your Drive", tint = MaterialTheme.colorScheme.error, onClick = { confirmDeleteAccount = true })
+            }
         }
 
         // ---------- appearance ----------
-        Group("Appearance") {
+        if (page == "look") Group("") {
             Column(Modifier.padding(12.dp)) {
                 ConnectedButtonGroup(ThemeMode.entries.map { it.label }, Appearance.mode.ordinal, { Appearance.set(context, mode = ThemeMode.entries[it]) }, fontSize = 13)
             }
@@ -260,7 +300,7 @@ fun SettingsScreen(vm: AppViewModel, notify: Notify) {
         }
 
         // ---------- days & habits ----------
-        Group("Days & habits") {
+        if (page == "habits") Group("") {
             SettingRow(Icons24.CALENDAR, "Week starts on", null) {
                 val opts = listOf(DayOfWeek.MONDAY, DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -307,7 +347,7 @@ fun SettingsScreen(vm: AppViewModel, notify: Notify) {
         }
 
         // ---------- reminders ----------
-        Group("Reminders") {
+        if (page == "reminders") Group("") {
             if (!Reminders.canNotify(context) && Build.VERSION.SDK_INT >= 33) {
                 SettingRow(Icons24.BELL, "Notifications are off", "Tap to allow reminders", tint = MaterialTheme.colorScheme.error, onClick = {
                     notifPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
@@ -331,7 +371,7 @@ fun SettingsScreen(vm: AppViewModel, notify: Notify) {
         }
 
         // ---------- health, watch, widgets ----------
-        Group("Health Connect, watch & widgets") {
+        if (page == "devices") Group("") {
             val status = remember { Health.status(context) }
             SettingRow(
                 Icons24.HEALTH, "Health Connect",
@@ -387,7 +427,7 @@ fun SettingsScreen(vm: AppViewModel, notify: Notify) {
         }
 
         // ---------- privacy & about ----------
-        Group("Privacy & about") {
+        if (page == "privacy") Group("") {
             SwitchRow(Icons24.LOCK, "App lock", "Fingerprint, face or screen lock to open", AppLock.enabled) { on ->
                 if (!on) AppLock.set(context, false)
                 else if (AppLock.available(context)) AppLock.prompt(activity as androidx.fragment.app.FragmentActivity) { AppLock.set(context, true); AppLock.locked = false }
@@ -396,11 +436,9 @@ fun SettingsScreen(vm: AppViewModel, notify: Notify) {
             SettingRow(Icons24.SHIELD, "Privacy policy", "Your habits stay on your phone and in your own Drive", onClick = {
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Links.PRIVACY))) }
             })
-            SettingRow(Icons24.TRASH, "Erase everything on this phone", "Habits, history and tasks (your Drive backup stays)", tint = MaterialTheme.colorScheme.error, onClick = { confirmErase = true })
-            if (account != null) {
-                SettingRow(Icons24.LOGOUT, "Sign out", "Habits stay on this phone", onClick = { scope.launch { Auth.signOut(activity); notify("Signed out", null) } })
-                SettingRow(Icons24.TRASH, "Delete account and backup", "Removes your sign-in and the backup in your Drive", tint = MaterialTheme.colorScheme.error, onClick = { confirmDeleteAccount = true })
-            }
+            SettingRow(Icons24.INFO, "How to delete your data", "Account and backup deletion, with or without the app", onClick = {
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Links.DELETE_ACCOUNT))) }
+            })
             SettingRow(Icons24.INFO, "Version ${BuildConfig.VERSION_NAME}", "Made with care. No ads, ever.")
         }
         BottomSpace()

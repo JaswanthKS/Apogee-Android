@@ -109,4 +109,3 @@ Gradle, Kotlin and Compose versions match Budget Tracker (AGP 8.10.1, Kotlin 2.1
 - Live sync between two phones (today it's backup and restore, not two-way sync).
 - Budget Tracker's "sky" themes.
 - Translations.
-- An app icon made for Apogee (today's is a placeholder check-and-grid mark).
