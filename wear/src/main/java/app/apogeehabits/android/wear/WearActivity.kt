@@ -112,7 +112,11 @@ private fun HabitButton(item: WearItem, onTap: () -> Unit) {
     Button(
         onClick = { if (item.kind != HabitKind.QUIT) onTap() },
         modifier = Modifier.fillMaxWidth(),
-        colors = if (item.done) ButtonDefaults.buttonColors(containerColor = color.copy(alpha = 0.35f)) else ButtonDefaults.filledTonalButtonColors(),
+        colors = if (item.done) ButtonDefaults.buttonColors(
+            containerColor = color.copy(alpha = 0.35f),
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            secondaryContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        ) else ButtonDefaults.filledTonalButtonColors(),
         icon = { Mark(item, color) },
         secondaryLabel = if (item.subtitle.isNotBlank()) ({ Text(item.subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis) }) else null,
     ) {
