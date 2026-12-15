@@ -274,7 +274,7 @@ fun EditHabitScreen(vm: AppViewModel, id: String?, template: Int, notify: Notify
                                 HealthSource.values().forEach { s ->
                                     DropdownMenuItem(text = { Text(s.label) }, onClick = {
                                         healthMenu = false
-                                        h = h.copy(health = s, unit = if (s != HealthSource.NONE) s.unit else h.unit, goal = if (s != HealthSource.NONE) Goal.AT_LEAST else h.goal)
+                                        h = h.copy(health = s, unit = if (s != HealthSource.NONE) s.unit else h.unit, goal = if (s != HealthSource.NONE) (if (s.atMost) Goal.AT_MOST else Goal.AT_LEAST) else h.goal)
                                         if (s != HealthSource.NONE) { targetText = Format.number(s.defaultTarget).replace(",", ""); stepText = Format.number(s.step).replace(",", "") }
                                     })
                                 }

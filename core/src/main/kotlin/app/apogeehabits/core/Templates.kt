@@ -40,6 +40,8 @@ object Templates {
         Template("Drink water", "water", 0xFF2E6DA4, HabitKind.AMOUNT, target = 8.0, unit = "glasses", timeOfDay = TimeOfDay.ANYTIME),
         Template("Walk 8,000 steps", "walk", 0xFF2E7D6B, HabitKind.AMOUNT, target = 8000.0, unit = "steps", step = 500.0, health = HealthSource.STEPS),
         Template("Sleep 7½ hours", "moon", 0xFF5B5BD6, HabitKind.AMOUNT, target = 7.5, unit = "h", step = 0.5, health = HealthSource.SLEEP, timeOfDay = TimeOfDay.MORNING),
+        Template("Eat 100 g protein", "apple", 0xFFB0413E, HabitKind.AMOUNT, target = 100.0, unit = "g", step = 10.0, health = HealthSource.PROTEIN),
+        Template("Stay under 2,000 kcal", "apple", 0xFFB0413E, HabitKind.AMOUNT, goal = Goal.AT_MOST, target = 2000.0, unit = "kcal", step = 100.0, health = HealthSource.CALORIES_IN),
         Template("Exercise 30 min", "dumbbell", 0xFFC2410C, HabitKind.AMOUNT, target = 30.0, unit = "min", step = 5.0, health = HealthSource.EXERCISE),
         Template("Workout", "dumbbell", 0xFFC2410C, schedule = Schedule(Repeat.PER_WEEK, times = 3)),
         Template("Read", "book", 0xFF7A4FC2, HabitKind.AMOUNT, target = 20.0, unit = "pages", step = 5.0, timeOfDay = TimeOfDay.EVENING, group = "Mind"),

@@ -29,6 +29,7 @@ import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
 import androidx.health.connect.client.records.DistanceRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.HydrationRecord
+import androidx.health.connect.client.records.NutritionRecord
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.metadata.Metadata
@@ -53,7 +54,8 @@ import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 
 /**
- * Health Connect: steps, exercise, sleep, water, distance and active calories fill amount habits on their own.
+ * Health Connect: steps, exercise, sleep, water, distance, active calories and food (calories, protein, carbs, fat)
+ * fill amount habits on their own. Food you log in Google Health shows up here.
  * The Pixel Watch (through the Fitbit / Google Health app), Samsung Health, Google Fit and others write there.
  * Reads only the kinds of data a habit is set to follow. The one thing it writes, and only when the person turns it on,
  * is the water they log in the app (see [pushWater]).
@@ -70,6 +72,7 @@ object Health {
         HealthSource.WATER -> HealthPermission.getReadPermission(HydrationRecord::class)
         HealthSource.DISTANCE -> HealthPermission.getReadPermission(DistanceRecord::class)
         HealthSource.ACTIVE_CALORIES -> HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class)
+        HealthSource.CALORIES_IN, HealthSource.PROTEIN, HealthSource.CARBS, HealthSource.FAT -> HealthPermission.getReadPermission(NutritionRecord::class)
     }
 
     fun writeWaterPermission(): String = HealthPermission.getWritePermission(HydrationRecord::class)
@@ -123,6 +126,10 @@ object Health {
                 HealthSource.WATER -> client.aggregate(AggregateRequest(setOf(HydrationRecord.VOLUME_TOTAL), TimeRangeFilter.between(start, end)))[HydrationRecord.VOLUME_TOTAL]?.inMilliliters?.let { Math.round(it).toDouble() }
                 HealthSource.DISTANCE -> client.aggregate(AggregateRequest(setOf(DistanceRecord.DISTANCE_TOTAL), TimeRangeFilter.between(start, end)))[DistanceRecord.DISTANCE_TOTAL]?.inKilometers?.let { Math.round(it * 100) / 100.0 }
                 HealthSource.ACTIVE_CALORIES -> client.aggregate(AggregateRequest(setOf(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL), TimeRangeFilter.between(start, end)))[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories?.let { Math.round(it).toDouble() }
+                HealthSource.CALORIES_IN -> client.aggregate(AggregateRequest(setOf(NutritionRecord.ENERGY_TOTAL), TimeRangeFilter.between(start, end)))[NutritionRecord.ENERGY_TOTAL]?.inKilocalories?.let { Math.round(it).toDouble() }
+                HealthSource.PROTEIN -> client.aggregate(AggregateRequest(setOf(NutritionRecord.PROTEIN_TOTAL), TimeRangeFilter.between(start, end)))[NutritionRecord.PROTEIN_TOTAL]?.inGrams?.let { Math.round(it).toDouble() }
+                HealthSource.CARBS -> client.aggregate(AggregateRequest(setOf(NutritionRecord.TOTAL_CARBOHYDRATE_TOTAL), TimeRangeFilter.between(start, end)))[NutritionRecord.TOTAL_CARBOHYDRATE_TOTAL]?.inGrams?.let { Math.round(it).toDouble() }
+                HealthSource.FAT -> client.aggregate(AggregateRequest(setOf(NutritionRecord.TOTAL_FAT_TOTAL), TimeRangeFilter.between(start, end)))[NutritionRecord.TOTAL_FAT_TOTAL]?.inGrams?.let { Math.round(it).toDouble() }
                 HealthSource.NONE -> null
             }
         }.getOrNull()
@@ -240,7 +247,7 @@ class HealthRationaleActivity : ComponentActivity() {
                         Text("How Apogee uses health data", fontSize = 24.sp, fontWeight = FontWeight.Bold)
                         Text(
                             "Apogee reads the kinds of data you choose for a habit, such as steps, exercise minutes, " +
-                                "sleep, water, distance or active calories, so those habits fill in on their own.",
+                                "sleep, water, distance, active calories, or the calories, protein, carbs and fat you log in your health app, so those habits fill in on their own.",
                             fontSize = 16.sp,
                         )
                         Text(
