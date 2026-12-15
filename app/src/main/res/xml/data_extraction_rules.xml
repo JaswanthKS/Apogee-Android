@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+: the habits file and settings go into Google's own phone backup and phone-to-phone
+     transfer too, on top of the app's Drive backup. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="share" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="share" />
+    </device-transfer>
+</data-extraction-rules>
