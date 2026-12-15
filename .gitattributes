@@ -1,0 +1,6 @@
+# Consistent line endings between Windows and Linux/macOS
+* text=auto
+gradlew text eol=lf
+*.bat text eol=crlf
+*.jar binary
+*.png binary

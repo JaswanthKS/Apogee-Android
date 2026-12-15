@@ -1,0 +1,8 @@
+<resources>
+    <!-- Only what shows before Compose draws: Compose does the real theming. -->
+    <style name="Theme.Apogee" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/splash_background</item>
+    </style>
+    <color name="splash_background">#F4FBF8</color>
+    <color name="ic_launcher_background">#0F5C50</color>
+</resources>

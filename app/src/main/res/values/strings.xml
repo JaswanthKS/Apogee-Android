@@ -1,0 +1,12 @@
+<resources>
+    <!-- The watch app has its own app_name in wear/src/main/res/values/strings.xml. -->
+    <string name="app_name">Apogee</string>
+    <string name="widget_today">Today\'s habits</string>
+    <string name="widget_today_description">Tick off today\'s habits without opening the app</string>
+    <string name="widget_habit">One habit</string>
+    <string name="widget_habit_description">A single habit\'s streak, with a button to log it</string>
+    <string name="widget_grid">Habit grid</string>
+    <string name="widget_grid_description">The last weeks as a grid of colored squares</string>
+    <string name="widget_week">This week</string>
+    <string name="widget_week_description">How each day of this week went</string>
+</resources>

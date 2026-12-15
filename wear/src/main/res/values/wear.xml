@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- lets the phone app see that the watch app is installed -->
+    <string-array name="android_wear_capabilities" translatable="false">
+        <item>habits_watch_app</item>
+    </string-array>
+    <color name="ic_launcher_background">#0F5C50</color>
+</resources>

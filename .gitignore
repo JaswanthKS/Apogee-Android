@@ -1,0 +1,29 @@
+*.iml
+.gradle/
+/local.properties
+/.idea/
+.DS_Store
+/build/
+/app/build/
+/core/build/
+/wear/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+*.jks
+*.keystore
+*.aab
+*.apk
+# Firebase config identifies your project; keep it out of a public repo
+app/google-services.json
+
+# Signing config and release output
+keystore.properties
+/app/release/
+/app/releaseTest/
+/wear/release/
+
+# Kotlin / IDE / OS leftovers
+/.kotlin/
+*.hprof
+Thumbs.db
