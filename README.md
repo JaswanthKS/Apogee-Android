@@ -1,9 +1,14 @@
 # Apogee: Habits & Tasks
 
-A habit tracker and to-do list for Android phones and the Pixel Watch, in the same Material 3 Expressive style as Budget Tracker.
-It's modeled on Pixel Habit Tracker & Tasks, with extra features taken from Loop, HabitKit, HabitNow, Habitify and Quitzilla.
+Apogee brings habits, daily tasks and health goals together on an Android phone and a Wear OS watch. Track progress on the phone and use the watch for quick updates.
 
-- Status: version 1.0.0, in closed testing on Google Play (review in progress)
+| Module | Minimum API | Version | Build code |
+| --- | --- | --- | --- |
+| [Phone](app/build.gradle.kts) | 26 | 1.0.0 | 1 |
+| [Watch](wear/build.gradle.kts) | 30 | 1.0.0 | 100001 |
+
+Both modules target API 36 and share the [core module](core/).
+
 - Package name (phone and watch): `app.apogeehabits.android`
 - Privacy policy: https://apps.spacecuriosity.com/apogee/privacy/
 - Delete your account: in the app under Settings → Privacy & about → Delete account and backup, or see https://apps.spacecuriosity.com/apogee/delete-account/
@@ -80,7 +85,7 @@ It's modeled on Pixel Habit Tracker & Tasks, with extra features taken from Loop
 | `app/` | The phone app (Jetpack Compose, Glance widgets, Health Connect, Drive backup, reminders). |
 | `wear/` | The Pixel Watch app (Wear Compose Material 3, complication). |
 
-Gradle, Kotlin and Compose versions match Budget Tracker (AGP 8.10.1, Kotlin 2.1.21, Compose BOM 2025.05.00), so Android Studio already has them downloaded.
+See the [root build configuration](build.gradle.kts) for plugin versions and [settings](settings.gradle.kts) for the module list.
 
 ## Setup (once)
 
@@ -105,7 +110,7 @@ Gradle, Kotlin and Compose versions match Budget Tracker (AGP 8.10.1, Kotlin 2.1
    - Data safety: Google sign-in is optional. When used, name, email and a user ID are collected for app functionality and account management, and crash logs and diagnostics are collected. Nothing is shared or sold, and there are no ads.
    - Upload the watch bundle under the Wear OS form factor. Its versionCode is the phone's + 100000.
 
-## Not in v1 (good next steps)
+## Roadmap
 
 - A Wear OS tile.
 - Live sync between two phones (today it's backup and restore, not two-way sync).
