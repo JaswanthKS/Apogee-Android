@@ -10,7 +10,6 @@ import androidx.lifecycle.viewModelScope
 import app.apogeehabits.android.data.Prefs
 import app.apogeehabits.android.data.Store
 import app.apogeehabits.android.health.Health
-import app.apogeehabits.android.wear.WearSync
 import app.apogeehabits.core.Actions
 import app.apogeehabits.core.AppData
 import app.apogeehabits.core.Category
@@ -63,14 +62,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun back(): Boolean = if (routes.isNotEmpty()) { routes.removeAt(routes.lastIndex); true } else false
     fun closeAll() = routes.clear()
 
-    /** Called when the app comes to the front: Health Connect numbers, the watch and a new day. */
+    /** Called when the app comes to the front: Health Connect numbers and a new day. */
     fun onResume() {
         val c = getApplication<Application>()
         if (day.isBefore(LocalDate.now().minusDays(60))) day = LocalDate.now()
         viewModelScope.launch {
             Store.awaitReady(c)
             if (Prefs.healthOn) runCatching { Health.sync(c) }
-            runCatching { WearSync.publish(c, Store.data.value) }
         }
     }
 

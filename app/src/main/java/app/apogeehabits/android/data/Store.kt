@@ -3,7 +3,6 @@ package app.apogeehabits.android.data
 import android.content.Context
 import android.util.Log
 import app.apogeehabits.android.health.Health
-import app.apogeehabits.android.wear.WearSync
 import app.apogeehabits.android.widget.Widgets
 import app.apogeehabits.core.AppData
 import app.apogeehabits.core.Codec
@@ -22,7 +21,7 @@ import java.io.File
 /**
  * The one place the person's habits live on this phone: a JSON file in the app's private storage,
  * kept in memory as [data]. Every change goes through [update], which saves the file right away and
- * then (a moment later, once a burst of taps settles) refreshes the widgets, the watch and the reminders,
+ * then (a moment later, once a burst of taps settles) refreshes the widgets and the reminders,
  * and marks the Drive backup as due.
  */
 object Store {
@@ -122,7 +121,6 @@ object Store {
             delay(700)
             val d = _data.value
             runCatching { Widgets.refreshAll(app) }
-            runCatching { WearSync.publish(app, d) }
             runCatching { Reminders.scheduleAll(app, d) }
             runCatching { DriveBackup.markDirty(app) }
             runCatching { Health.pushWater(app) }

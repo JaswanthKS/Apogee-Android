@@ -17,12 +17,12 @@ android {
 
     defaultConfig {
         // Play app ID. It can't change after the first Play upload.
-        // The watch app (wear/build.gradle.kts) must use the same applicationId.
+        // A watch app added later must use the same applicationId.
         applicationId = "app.apogeehabits.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
         // crash reports only from builds people actually use, not from Android Studio runs
         manifestPlaceholders["crashlyticsEnabled"] = true
     }
@@ -89,7 +89,4 @@ dependencies {
 
     // Steps, exercise, sleep, water... from Health Connect (Pixel Watch / Fitbit write there)
     implementation("androidx.health.connect:connect-client:1.1.0")
-
-    // Talks to the Pixel Watch app
-    implementation("com.google.android.gms:play-services-wearable:19.0.0")
 }

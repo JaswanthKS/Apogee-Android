@@ -1,8 +1,8 @@
 package app.apogeehabits.core
 
 /**
- * A small, dependency-free JSON reader and writer, so the same code reads backups on the phone,
- * on the watch and in plain tests. Objects become [Map], arrays [List], numbers [Double] or [Long].
+ * A small, dependency-free JSON reader and writer, so the same code reads backups on the phone
+ * and in plain tests. Objects become [Map], arrays [List], numbers [Double] or [Long].
  */
 object Json {
     class ParseException(msg: String) : Exception(msg)

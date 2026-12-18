@@ -1,5 +1,4 @@
 <resources>
-    <!-- The watch app has its own app_name in wear/src/main/res/values/strings.xml. -->
     <string name="app_name">Apogee</string>
     <string name="widget_today">Today\'s habits</string>
     <string name="widget_today_description">Tick off today\'s habits without opening the app</string>

@@ -97,14 +97,6 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_week" />
         </receiver>
 
-        <!-- Taps on the Pixel Watch come in here -->
-        <service android:name=".wear.PhoneWearService" android:exported="true">
-            <intent-filter>
-                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
-                <data android:scheme="wear" android:host="*" android:pathPrefix="/habits" />
-            </intent-filter>
-        </service>
-
         <!-- Sharing a streak card picture -->
         <provider
             android:name="androidx.core.content.FileProvider"

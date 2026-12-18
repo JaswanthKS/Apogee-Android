@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "Apogee"
-include(":app", ":core", ":wear")
+include(":app", ":core")

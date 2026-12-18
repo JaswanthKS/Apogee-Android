@@ -5,8 +5,8 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /**
- * What the phone sends to the watch (and the home-screen widgets read): today's list, small and flat.
- * Both sides read it with [WearCodec], so they always agree on the format.
+ * Today's list, small and flat, for the home-screen widgets. [WearCodec] turns it into text, ready
+ * for a watch app later (the watch app was taken out for now).
  */
 data class WearItem(
     val id: String,

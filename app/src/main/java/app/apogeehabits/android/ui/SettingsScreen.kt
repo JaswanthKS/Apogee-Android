@@ -68,7 +68,6 @@ import app.apogeehabits.android.data.Prefs
 import app.apogeehabits.android.data.Reminders
 import app.apogeehabits.android.data.Store
 import app.apogeehabits.android.health.Health
-import app.apogeehabits.android.wear.WearSync
 import app.apogeehabits.android.widget.Widgets
 import app.apogeehabits.core.AppData
 import app.apogeehabits.core.Codec
@@ -132,7 +131,6 @@ fun SettingsScreen(vm: AppViewModel, notify: Notify) {
     var vacationFrom by remember { mutableStateOf(LocalDate.now()) }
     var currency by remember { mutableStateOf(false) }
     var healthGranted by remember { mutableIntStateOf(-1) }
-    var watches by remember { mutableStateOf<List<String>?>(null) }
     var widgetPick by remember { mutableStateOf(false) }
     var page by rememberSaveable { mutableStateOf("") }
     BackHandler(page != "") { page = "" }
@@ -171,7 +169,6 @@ fun SettingsScreen(vm: AppViewModel, notify: Notify) {
     LaunchedEffect(Unit) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             healthGranted = Health.granted(context).size
-            watches = WearSync.connectedWatches(context)
         }
     }
 
@@ -190,7 +187,7 @@ fun SettingsScreen(vm: AppViewModel, notify: Notify) {
                 "look" -> "Appearance"
                 "habits" -> "Days & habits"
                 "reminders" -> "Reminders"
-                "devices" -> "Health, watch & widgets"
+                "devices" -> "Health & widgets"
                 else -> "Privacy & about"
             })
         }
@@ -206,7 +203,7 @@ fun SettingsScreen(vm: AppViewModel, notify: Notify) {
                 HubRow("look", Icons24.PALETTE, "Appearance", "${Appearance.mode.label} theme, colors")
                 HubRow("habits", Icons24.CALENDAR, "Days & habits", "Week start, time, holiday mode, categories")
                 HubRow("reminders", Icons24.BELL, "Reminders", if (Prefs.nudgeOn) "Evening check-in at ${Prefs.time(Prefs.nudgeAt)}" else "Quiet hours, evening check-in")
-                HubRow("devices", Icons24.HEALTH, "Health, watch & widgets", "Health Connect, Pixel Watch, home screen")
+                HubRow("devices", Icons24.HEALTH, "Health & widgets", "Health Connect, home screen")
                 HubRow("privacy", Icons24.SHIELD, "Privacy & about", "App lock, privacy policy, version")
             }
         }
@@ -370,7 +367,7 @@ fun SettingsScreen(vm: AppViewModel, notify: Notify) {
             )
         }
 
-        // ---------- health, watch, widgets ----------
+        // ---------- health, widgets ----------
         if (page == "devices") Group("") {
             val status = remember { Health.status(context) }
             SettingRow(
@@ -405,16 +402,6 @@ fun SettingsScreen(vm: AppViewModel, notify: Notify) {
                     else writeWaterPerm.launch(setOf(Health.writeWaterPermission(), Health.permissionFor(app.apogeehabits.core.HealthSource.WATER)!!))
                 }
             }
-            val w = watches
-            SettingRow(
-                Icons24.WATCH, "Pixel Watch",
-                when {
-                    w == null -> "Looking for your watch…"
-                    w.isEmpty() -> "Install Apogee on your watch from the Play Store on the watch"
-                    else -> "Connected: " + w.joinToString()
-                },
-                onClick = { scope.launch { WearSync.publish(context, Store.data.value, force = true); notify("Sent today's list to your watch", null) } },
-            )
             SettingRow(
                 Icons24.WIDGET, "Home-screen widgets",
                 "Today's list, one habit, a grid and this week. Long-press your home screen → Widgets → Apogee.",

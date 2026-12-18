@@ -4,7 +4,7 @@ import java.time.LocalDate
 
 /**
  * Every change the app can make, as pure functions: old data in, new data out.
- * The phone, the widgets and the watch all go through these, so they behave the same.
+ * The app and its widgets both go through these, so they behave the same.
  */
 object Actions {
     private fun AppData.stamp(now: Long) = copy(savedAt = now)

@@ -1,15 +1,14 @@
 # Apogee: Habits & Tasks
 
-Apogee brings habits, daily tasks and health goals together on an Android phone and a Wear OS watch. Track progress on the phone and use the watch for quick updates.
+Apogee brings habits, daily tasks and health goals together on your Android phone, with home-screen widgets for quick updates.
 
 | Module | Minimum API | Version | Build code |
 | --- | --- | --- | --- |
-| [Phone](app/build.gradle.kts) | 26 | 1.0.0 | 1 |
-| [Watch](wear/build.gradle.kts) | 30 | 1.0.0 | 100001 |
+| [Phone](app/build.gradle.kts) | 26 | 1.0.1 | 2 |
 
-Both modules target API 36 and share the [core module](core/).
+The app targets API 36 and uses the shared [core module](core/).
 
-- Package name (phone and watch): `app.apogeehabits.android`
+- Package name: `app.apogeehabits.android`
 - Privacy policy: https://apps.spacecuriosity.com/apogee/privacy/
 - Delete your account: in the app under Settings → Privacy & about → Delete account and backup, or see https://apps.spacecuriosity.com/apogee/delete-account/
 
@@ -64,7 +63,6 @@ Both modules target API 36 and share the [core module](core/).
 
 **Everywhere**
 - Four home-screen widgets: today's list (tick habits off from the widget), one habit with its streak, the habit grid, and this week.
-- **Pixel Watch app**: today's list on the watch (tap to tick, +1 for amounts), plus a "3/5" watch-face complication.
 - Material 3 Expressive design:
   - Wallpaper colors (Material You) or one of 8 accent colors.
   - Light, dark and black themes.
@@ -83,14 +81,13 @@ Both modules target API 36 and share the [core module](core/).
 |---|---|
 | `core/` | Plain Kotlin: models, schedules, streaks, strength, quit stats, tasks, insights, backup format. No Android, so it is unit-tested (`./gradlew :core:test`). |
 | `app/` | The phone app (Jetpack Compose, Glance widgets, Health Connect, Drive backup, reminders). |
-| `wear/` | The Pixel Watch app (Wear Compose Material 3, complication). |
 
 See the [root build configuration](build.gradle.kts) for plugin versions and [settings](settings.gradle.kts) for the module list.
 
 ## Setup (once)
 
-1. **Package name.** `app.apogeehabits.android` is set in **both** `app/build.gradle.kts` and `wear/build.gradle.kts`.
-   They must stay the same, or the watch can't talk to the phone.
+1. **Package name.** `app.apogeehabits.android` is set in `app/build.gradle.kts`.
+   A watch app added later must use the same one.
 2. **Firebase (Google sign-in only).**
    - Create a new Firebase project, or add an Android app to an existing project, using the package name.
    - Turn on **Authentication → Google**.
@@ -102,17 +99,15 @@ See the [root build configuration](build.gradle.kts) for plugin versions and [se
    - On the OAuth consent screen, add the `.../auth/drive.appdata` scope.
 4. **Build.**
    - Open the folder in Android Studio and run the `app` configuration on your Pixel.
-   - For the watch: run the `wear` configuration on the Pixel Watch (pair it with Wi-Fi debugging). It must be signed with the same key as the phone app.
 5. **Release signing.** Release builds are signed with an upload key that is **not** in this repository. Keep your keystore and `keystore.properties` out of Git (both are in `.gitignore`). Play App Signing holds the final app-signing key.
 6. **Play Console checklist:**
    - Publish the privacy policy and delete-account pages at the two links above (they're also in `ui/SettingsScreen.kt → Links`).
    - Health apps declaration: describe the permissions read (steps, exercise, sleep, hydration, distance, active calories, nutrition and background read) and the one write permission, hydration.
    - Data safety: Google sign-in is optional. When used, name, email and a user ID are collected for app functionality and account management, and crash logs and diagnostics are collected. Nothing is shared or sold, and there are no ads.
-   - Upload the watch bundle under the Wear OS form factor. Its versionCode is the phone's + 100000.
 
 ## Roadmap
 
-- A Wear OS tile.
+- A Pixel Watch app (today's list, a watch-face complication and a Wear OS tile).
 - Live sync between two phones (today it's backup and restore, not two-way sync).
 - Budget Tracker's "sky" themes.
 - Translations.

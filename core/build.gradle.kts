@@ -1,5 +1,5 @@
-// Plain Kotlin: the habit rules, streaks, backups. No Android here, so it is shared by the phone
-// and the watch and can be tested quickly on the computer (./gradlew :core:test).
+// Plain Kotlin: the habit rules, streaks, backups. No Android here, so it can be tested quickly
+// on the computer (./gradlew :core:test).
 plugins {
     id("org.jetbrains.kotlin.jvm")
 }

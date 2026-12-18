@@ -92,7 +92,7 @@ object Health {
     /** The permission screen. Use with rememberLauncherForActivityResult. */
     fun requestContract(): ActivityResultContract<Set<String>, Set<String>> = PermissionController.createRequestPermissionResultContract()
 
-    /** What the current habits need (plus reading in the background, so widgets and the watch stay current). */
+    /** What the current habits need (plus reading in the background, so widgets stay current). */
     fun neededPermissions(d: AppData): Set<String> {
         val s = d.activeHabits.filter { it.isAuto }.mapNotNull { permissionFor(it.health) }.toSet()
         return if (s.isEmpty()) s else s + BACKGROUND
@@ -216,7 +216,7 @@ object Health {
         )
     }
 
-    /** Every 30 minutes, so the widgets, reminders and the watch see new steps without opening the app. */
+    /** Every 30 minutes, so the widgets and reminders see new steps without opening the app. */
     fun schedule(context: Context) {
         val work = PeriodicWorkRequestBuilder<HealthWorker>(30, TimeUnit.MINUTES).build()
         WorkManager.getInstance(context).enqueueUniquePeriodicWork("health", ExistingPeriodicWorkPolicy.KEEP, work)

@@ -135,7 +135,7 @@ fun WelcomeScreen(vm: AppViewModel, onDone: () -> Unit) {
             listOf(
                 Icons24.FLAME to "Streaks, a strength score and a grid of every day you showed up",
                 Icons24.HEALTH to "Steps, sleep and workouts fill in on their own from Health Connect",
-                Icons24.WATCH to "Widgets for your home screen and an app for your Pixel Watch",
+                Icons24.WIDGET to "Widgets for your home screen: today's list, one habit, a grid and this week",
                 Icons24.SHIELD to "Your habits stay on your phone. Backup goes to your own Google Drive.",
             ).forEach { (icon, text) ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {

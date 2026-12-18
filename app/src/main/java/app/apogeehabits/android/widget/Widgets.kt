@@ -64,7 +64,7 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.ZoneId
 
-/** All four home-screen widgets. They read the same list the watch gets ([WearSnapshot]). */
+/** All four home-screen widgets. They read today's list from [WearSnapshot] (also meant for a future watch app). */
 object Widgets {
     suspend fun refreshAll(context: Context) {
         TodayWidget().updateAll(context)
