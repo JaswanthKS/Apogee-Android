@@ -1,5 +1,8 @@
 # Apogee: Habits & Tasks
 
+[![Build](https://github.com/JaswanthKS/Apogee-Android/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/JaswanthKS/Apogee-Android/actions/workflows/build.yml)
+[![Latest release](https://img.shields.io/github/v/release/JaswanthKS/Apogee-Android)](https://github.com/JaswanthKS/Apogee-Android/releases/latest)
+
 Apogee brings habits, daily tasks and health goals together on your Android phone, with home-screen widgets for quick updates.
 
 | Module | Minimum API | Version | Build code |
@@ -7,6 +10,8 @@ Apogee brings habits, daily tasks and health goals together on your Android phon
 | [Phone](app/build.gradle.kts) | 26 | 1.0.2 | 3 |
 
 The app targets API 36 and uses the shared [core module](core/).
+
+[What it does](#what-it-does) · [Project layout](#project-layout) · [Setup](#setup-once) · [Roadmap](#roadmap)
 
 - Package name: `app.apogeehabits.android`
 - Privacy policy: https://apps.spacecuriosity.com/apogee/privacy/
@@ -98,7 +103,7 @@ See the [root build configuration](build.gradle.kts) for plugin versions and [se
 3. **Google Cloud** (in the same project):
    - Enable the **Google Drive API**.
    - On the OAuth consent screen, add the `.../auth/drive.appdata` scope.
-4. **Build.**
+4. **Build.** Every push is also built on GitHub, with the core tests (see [the workflow](.github/workflows/build.yml)).
    - Open the folder in Android Studio and run the `app` configuration on your Pixel.
 5. **Release signing.** Release builds are signed with an upload key that is **not** in this repository. Keep your keystore and `keystore.properties` out of Git (both are in `.gitignore`). Play App Signing holds the final app-signing key.
 6. **Play Console checklist:**
