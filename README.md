@@ -93,7 +93,6 @@ See the [root build configuration](build.gradle.kts) for plugin versions and [se
 ## Setup (once)
 
 1. **Package name.** `app.apogeehabits.android` is set in `app/build.gradle.kts`.
-   A watch app added later must use the same one.
 2. **Firebase (Google sign-in only).**
    - Create a new Firebase project, or add an Android app to an existing project, using the package name.
    - Turn on **Authentication → Google**.
@@ -113,7 +112,6 @@ See the [root build configuration](build.gradle.kts) for plugin versions and [se
 
 ## Roadmap
 
-- A Pixel Watch app (today's list, a watch-face complication and a Wear OS tile).
 - Live sync between two phones (today it's backup and restore, not two-way sync).
 - Budget Tracker's "sky" themes.
 - Translations.

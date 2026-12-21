@@ -191,11 +191,9 @@ fun everything() {
     check("codec rejects other json", runCatching { Codec.decode("{\"x\":1}") }.isFailure)
     check("csv has header", Codec.csv(full).startsWith("date,habit"))
 
-    // ---- Wear snapshot ----
-    val snap = WearSnapshot.build(full, today, ws, zone, now)
-    val snapBack = WearCodec.decode(WearCodec.encode(snap))
-    check("wear roundtrip", snapBack == snap) { "\n$snapBack\n$snap" }
-    check("wear has items", snap.items.isNotEmpty())
+    // ---- Widget snapshot ----
+    val snap = WidgetSnapshot.build(full, today, ws, zone, now)
+    check("widget has items", snap.items.isNotEmpty())
 
     // ---- Insights don't crash, report works ----
     val cards = Insights.cards(full, today, ws, zone, now)
