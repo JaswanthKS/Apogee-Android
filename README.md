@@ -4,7 +4,7 @@ Apogee brings habits, daily tasks and health goals together on your Android phon
 
 | Module | Minimum API | Version | Build code |
 | --- | --- | --- | --- |
-| [Phone](app/build.gradle.kts) | 26 | 1.0.1 | 2 |
+| [Phone](app/build.gradle.kts) | 26 | 1.0.2 | 3 |
 
 The app targets API 36 and uses the shared [core module](core/).
 

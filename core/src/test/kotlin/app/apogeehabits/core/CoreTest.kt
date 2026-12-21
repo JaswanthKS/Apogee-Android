@@ -230,6 +230,24 @@ fun everything() {
     hs = Actions.setFromHealth(hs, steps, today, 7000.0, now)
     check("manual bigger kept", hs.entry("steps", today)?.value == 9000.0)
 
+    fun named(n: String) = habit("walk").copy(name = n)
+    check("step goal comma", Actions.stepGoalInName(named("Walk 10,000 steps")) == 10000.0)
+    check("step goal plain", Actions.stepGoalInName(named("8000 Steps a day")) == 8000.0)
+    check("step goal k", Actions.stepGoalInName(named("7.5k steps")) == 7500.0)
+    check("step goal none", listOf("Take vitamins", "12 steps program", "Walk").all { Actions.stepGoalInName(named(it)) == null })
+    check("step goal already linked", Actions.stepGoalInName(steps.copy(name = "Walk 8,000 steps")) == null)
+    val walk = named("Walk 10,000 steps")
+    var fs = AppData(habits = listOf(walk))
+    fs = Actions.tap(fs, walk, today.minusDays(1), now)
+    fs = Actions.setSkipped(fs, walk, today.minusDays(2), true, now)
+    fs = Actions.followSteps(fs, "walk", now)
+    val linked = fs.habit("walk")!!
+    check("follow steps links", linked.isAuto && linked.health == HealthSource.STEPS && linked.target == 10000.0)
+    check("follow steps keeps done day", HabitMath.isComplete(linked, fs.entry("walk", today.minusDays(1))))
+    check("follow steps keeps skip", fs.entry("walk", today.minusDays(2))?.skipped == true)
+    fs = Actions.setFromHealth(fs, linked, today, 4321.0, now)
+    check("follow steps fills today", fs.entry("walk", today)?.value == 4321.0)
+
     assertEquals(problems.joinToString("\n"), 0L, failures.toLong())
 }
 }

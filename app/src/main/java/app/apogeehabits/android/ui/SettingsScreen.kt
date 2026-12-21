@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -40,7 +41,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -69,8 +70,11 @@ import app.apogeehabits.android.data.Reminders
 import app.apogeehabits.android.data.Store
 import app.apogeehabits.android.health.Health
 import app.apogeehabits.android.widget.Widgets
+import app.apogeehabits.core.Actions
 import app.apogeehabits.core.AppData
 import app.apogeehabits.core.Codec
+import app.apogeehabits.core.Format
+import app.apogeehabits.core.HealthSource
 import java.time.DayOfWeek
 import java.time.LocalDate
 import kotlinx.coroutines.launch
@@ -130,7 +134,9 @@ fun SettingsScreen(vm: AppViewModel, notify: Notify) {
     var vacation by remember { mutableStateOf(0) }
     var vacationFrom by remember { mutableStateOf(LocalDate.now()) }
     var currency by remember { mutableStateOf(false) }
-    var healthGranted by remember { mutableIntStateOf(-1) }
+    var healthGranted by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var healthReport by remember { mutableStateOf<List<Health.Reading>>(emptyList()) }
+    var healthAskedAt by remember { mutableLongStateOf(0L) }
     var widgetPick by remember { mutableStateOf(false) }
     var page by rememberSaveable { mutableStateOf("") }
     BackHandler(page != "") { page = "" }
@@ -138,11 +144,17 @@ fun SettingsScreen(vm: AppViewModel, notify: Notify) {
     val fail: (Throwable) -> Unit = { t -> busy = null; notify(DriveBackup.describe(t), null) }
     val drive = rememberDriveRunner(fail)
     val healthPerms = rememberLauncherForActivityResult(Health.requestContract()) { granted ->
-        healthGranted = granted.size
-        if (granted.isNotEmpty()) { Prefs.setHealthOn(context, true); Health.schedule(context); scope.launch { Health.sync(context) } }
+        if (granted.isNotEmpty()) { Prefs.setHealthOn(context, true); Health.schedule(context) }
+        scope.launch {
+            healthGranted = Health.granted(context)
+            healthReport = Health.sync(context)
+            // Android refuses without showing its page once the person said no twice: open the settings page instead
+            val silent = SystemClock.elapsedRealtime() - healthAskedAt < 800
+            if (silent && Health.missingPermissions(Store.data.value, healthGranted).isNotEmpty()) Health.openAccessSettings(context)
+        }
     }
     val writeWaterPerm = rememberLauncherForActivityResult(Health.requestContract()) { granted ->
-        healthGranted = granted.size.coerceAtLeast(healthGranted)
+        scope.launch { healthGranted = Health.granted(context) }
         if (Health.writeWaterPermission() in granted) {
             Prefs.setHealthWriteWater(context, true)
             scope.launch { Health.pushWater(context) }
@@ -168,8 +180,13 @@ fun SettingsScreen(vm: AppViewModel, notify: Notify) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(Unit) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            healthGranted = Health.granted(context).size
+            healthGranted = Health.granted(context)
         }
+    }
+    // Read again when the health page opens, when coming back to it, and when a habit starts following something
+    val followed = data.activeHabits.filter { it.isAuto }.map { it.id to it.health }
+    LaunchedEffect(page, followed) {
+        if (page == "devices") lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { healthReport = Health.sync(context) }
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
@@ -370,36 +387,92 @@ fun SettingsScreen(vm: AppViewModel, notify: Notify) {
         // ---------- health, widgets ----------
         if (page == "devices") Group("") {
             val status = remember { Health.status(context) }
+            val connected = status == Health.Status.READY && healthGranted.isNotEmpty()
+            val missing = Health.missingPermissions(data, healthGranted)
+            fun askHealth() {
+                healthAskedAt = SystemClock.elapsedRealtime()
+                healthPerms.launch(Health.neededPermissions(data).ifEmpty { Health.allPermissions() })
+            }
+            fun openHealthSettings() { if (!Health.openAccessSettings(context)) notify("Open Health Connect from your phone's settings", null) }
             SettingRow(
                 Icons24.HEALTH, "Health Connect",
                 when (status) {
-                    Health.Status.READY -> if (healthGranted > 0) "Connected · steps, sleep and workouts fill habits on their own" else "Let habits fill in from your Pixel Watch, Fitbit and more"
+                    Health.Status.READY -> when {
+                        !connected -> "Let habits fill in from your Pixel Watch, Fitbit and more"
+                        missing.isNotEmpty() -> "Not finished: Apogee isn't allowed to read everything your habits need"
+                        followed.isEmpty() -> "Allowed, but no habit follows it yet"
+                        else -> "Allowed · ${followed.size} ${if (followed.size == 1) "habit follows" else "habits follow"} it"
+                    }
                     Health.Status.NOT_INSTALLED -> "Install Health Connect to use your watch's steps and sleep"
                     Health.Status.NEEDS_UPDATE -> "Update Health Connect to connect"
                     Health.Status.UNSUPPORTED -> "Not available on this phone"
                 },
                 onClick = {
                     when (status) {
-                        Health.Status.READY -> {
-                            val need = Health.neededPermissions(data).ifEmpty { Health.allPermissions() }
-                            healthPerms.launch(need)
-                        }
+                        Health.Status.READY -> if (connected && missing.isEmpty()) openHealthSettings() else askHealth()
                         Health.Status.NOT_INSTALLED, Health.Status.NEEDS_UPDATE -> runCatching { context.startActivity(Health.installIntent()) }
                         Health.Status.UNSUPPORTED -> Unit
                     }
                 },
-            ) { if (status == Health.Status.READY) Text(if (healthGranted > 0) "Manage" else "Connect", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold) }
-            if (status == Health.Status.READY && healthGranted > 0) SettingRow(Icons24.DOWNLOAD, "Refresh now", "Read today's numbers again", onClick = {
-                scope.launch { Health.sync(context); notify("Updated from Health Connect", null) }
+            ) {
+                if (status == Health.Status.READY) Text(
+                    if (!connected) "Connect" else if (missing.isNotEmpty()) "Allow" else "Manage",
+                    color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold,
+                )
+            }
+            // What each habit got today, in plain words
+            if (status == Health.Status.READY) healthReport.forEach { r ->
+                val h = data.habit(r.habitId) ?: return@forEach
+                SettingRow(
+                    Icons24.HEALTH, h.name,
+                    when (r.state) {
+                        Health.Reading.State.FOUND -> "${r.source.label}: ${Format.number(r.value ?: 0.0)} ${r.source.unit} today"
+                        Health.Reading.State.NO_DATA -> "${r.source.label}: nothing in Health Connect for today yet"
+                        Health.Reading.State.NOT_ALLOWED -> "${r.source.label}: not allowed yet. Tap to allow"
+                        Health.Reading.State.FAILED -> "${r.source.label}: couldn't be read. Tap Refresh now"
+                    },
+                    onClick = if (r.state == Health.Reading.State.NOT_ALLOWED) ({ askHealth() }) else null,
+                )
+            }
+            if (status == Health.Status.READY) data.activeHabits.forEach { h ->
+                if (Actions.stepGoalInName(h) != null) SettingRow(
+                    Icons24.HEALTH, "Fill in “${h.name}”", "It's ticked by hand now. Tap to count your steps from Health Connect",
+                    onClick = {
+                        val linked = Actions.followSteps(data, h.id, System.currentTimeMillis())
+                        vm.followSteps(h.id)
+                        if (Health.missingPermissions(linked, healthGranted).isNotEmpty()) {
+                            healthAskedAt = SystemClock.elapsedRealtime()
+                            healthPerms.launch(Health.neededPermissions(linked))
+                        }
+                    },
+                )
+            }
+            if (connected && healthReport.any { it.state == Health.Reading.State.NO_DATA }) SettingRow(
+                Icons24.HEALTH, "Numbers not arriving?",
+                "Your health app has to send them to Health Connect. In Google Health: Connections → Partner apps → Manage Health Connect.",
+            )
+            if (connected) SettingRow(Icons24.DOWNLOAD, "Refresh now", "Read today's numbers again", onClick = {
+                scope.launch {
+                    val r = Health.sync(context)
+                    healthReport = r
+                    val got = r.count { it.state == Health.Reading.State.FOUND }
+                    notify(
+                        when {
+                            r.isEmpty() -> "No habit follows Health Connect yet"
+                            got == 0 -> "Health Connect has nothing for today yet"
+                            else -> "Updated $got of ${r.size} from Health Connect"
+                        }, null,
+                    )
+                }
             })
-            if (status == Health.Status.READY && healthGranted > 0) SwitchRow(
+            if (connected) SwitchRow(
                 Icons24.HEALTH, "Send water to Health Connect", "Water you log here also shows in Google Health and other apps",
                 Prefs.healthWriteWater,
             ) { on ->
                 if (!on) Prefs.setHealthWriteWater(context, false)
                 else scope.launch {
                     if (Health.writeWaterPermission() in Health.granted(context)) { Prefs.setHealthWriteWater(context, true); Health.pushWater(context) }
-                    else writeWaterPerm.launch(setOf(Health.writeWaterPermission(), Health.permissionFor(app.apogeehabits.core.HealthSource.WATER)!!))
+                    else writeWaterPerm.launch(setOf(Health.writeWaterPermission(), Health.permissionFor(HealthSource.WATER)!!))
                 }
             }
             SettingRow(

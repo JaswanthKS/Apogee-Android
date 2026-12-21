@@ -47,6 +47,38 @@ object Actions {
         return setEntry(d, h.id, day, now) { e -> e.copy(value = value, auto = true) }
     }
 
+    private val stepsInName = Regex("""(\d{1,3}(?:[,. ]\d{3})+|\d+(?:\.\d+)?)\s*(k)?\s*steps\b""", RegexOption.IGNORE_CASE)
+
+    /** The daily step goal in a habit's name ("Walk 10,000 steps", "10k steps") when it isn't linked to Health Connect yet. */
+    fun stepGoalInName(h: Habit): Double? {
+        if (h.archived || h.isAuto || (h.kind != HabitKind.CHECK && h.kind != HabitKind.AMOUNT)) return null
+        val m = stepsInName.find(h.name) ?: return null
+        val raw = m.groupValues[1]
+        val k = m.groupValues[2].isNotEmpty()
+        val n = (if (k) raw else raw.filter { it.isDigit() }).toDoubleOrNull() ?: return null
+        return (if (k) n * 1000 else n).takeIf { it in 500.0..100_000.0 }
+    }
+
+    /**
+     * Turns a hand-ticked steps habit into one that Health Connect fills in.
+     * Days already ticked become full days, so the history and the streak stay as they were.
+     */
+    fun followSteps(d: AppData, id: String, now: Long): AppData {
+        val h = d.habit(id) ?: return d
+        val goal = stepGoalInName(h) ?: return d
+        val linked = h.copy(
+            kind = HabitKind.AMOUNT, goal = Goal.AT_LEAST, target = goal, unit = HealthSource.STEPS.unit,
+            step = HealthSource.STEPS.step, health = HealthSource.STEPS,
+        )
+        val days = d.entriesOf(id).mapValues { (_, e) ->
+            if (HabitMath.isComplete(h, e) && e.value < goal) e.copy(value = goal, updatedAt = now) else e
+        }
+        return d.copy(
+            habits = d.habits.map { if (it.id == id) linked else it },
+            entries = if (days.isEmpty()) d.entries else d.entries + (id to days),
+        ).stamp(now)
+    }
+
     fun toggleStep(d: AppData, h: Habit, day: LocalDate, itemId: String, now: Long): AppData =
         setEntry(d, h.id, day, now) { e ->
             e.copy(checked = if (itemId in e.checked) e.checked - itemId else e.checked + itemId, skipped = false)
