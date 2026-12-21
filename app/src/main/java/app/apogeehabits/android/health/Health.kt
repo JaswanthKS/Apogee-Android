@@ -3,7 +3,9 @@ package app.apogeehabits.android.health
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContract
@@ -62,6 +64,8 @@ import java.util.concurrent.TimeUnit
  */
 object Health {
     private const val PROVIDER = "com.google.android.apps.healthdata"
+    /** Health Connect lets an app read up to 30 days from before it was allowed. */
+    private const val HISTORY_DAYS = 30L
     const val BACKGROUND = "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"
 
     fun permissionFor(s: HealthSource): String? = when (s) {
@@ -104,15 +108,15 @@ object Health {
         if (status(context) != Status.READY) emptySet()
         else runCatching { HealthConnectClient.getOrCreate(context).permissionController.getGrantedPermissions() }.getOrDefault(emptySet())
 
-    /** Today's (or another day's) total for one kind of data, in the habit's unit. Null when it can't be read. */
-    suspend fun read(context: Context, source: HealthSource, day: LocalDate, zone: ZoneId = ZoneId.systemDefault()): Double? {
-        if (source == HealthSource.NONE) return null
-        val client = HealthConnectClient.getOrCreate(context)
+    /** Today's (or another day's) total for one kind of data, in the habit's unit. Null inside when there is no data; a failure when reading went wrong. */
+    suspend fun read(context: Context, source: HealthSource, day: LocalDate, zone: ZoneId = ZoneId.systemDefault()): Result<Double?> {
+        if (source == HealthSource.NONE) return Result.success(null)
         val now = Instant.now()
         val start = day.atStartOfDay(zone).toInstant()
         val end = minOf(day.plusDays(1).atStartOfDay(zone).toInstant(), now)
-        if (!end.isAfter(start)) return null
+        if (!end.isAfter(start)) return Result.success(null)
         return runCatching<Double?> {
+            val client = HealthConnectClient.getOrCreate(context)
             when (source) {
                 HealthSource.STEPS -> client.aggregate(AggregateRequest(setOf(StepsRecord.COUNT_TOTAL), TimeRangeFilter.between(start, end)))[StepsRecord.COUNT_TOTAL]?.toDouble()
                 HealthSource.EXERCISE -> client.aggregate(AggregateRequest(setOf(ExerciseSessionRecord.EXERCISE_DURATION_TOTAL), TimeRangeFilter.between(start, end)))[ExerciseSessionRecord.EXERCISE_DURATION_TOTAL]?.toMinutes()?.toDouble()
@@ -132,33 +136,89 @@ object Health {
                 HealthSource.FAT -> client.aggregate(AggregateRequest(setOf(NutritionRecord.TOTAL_FAT_TOTAL), TimeRangeFilter.between(start, end)))[NutritionRecord.TOTAL_FAT_TOTAL]?.inGrams?.let { Math.round(it).toDouble() }
                 HealthSource.NONE -> null
             }
-        }.getOrNull()
+        }
     }
 
-    /** Reads today and yesterday for every habit that follows Health Connect, and saves what changed. */
-    suspend fun sync(context: Context, days: Int = 2) {
+    /** What the last read found today for one habit, so Settings can say what is going on instead of only "Connected". */
+    data class Reading(val habitId: String, val source: HealthSource, val state: State, val value: Double? = null) {
+        enum class State { FOUND, NO_DATA, NOT_ALLOWED, FAILED }
+    }
+
+    /** The data permissions the current habits still lack (reading in the background is only nice to have). */
+    fun missingPermissions(d: AppData, granted: Set<String>): Set<String> = neededPermissions(d) - BACKGROUND - granted
+
+    /**
+     * Opens the page where the person changes what Apogee may read. The permission request itself can't be used for that:
+     * Android answers it without showing anything once every permission is allowed, or was refused twice.
+     */
+    fun openAccessSettings(context: Context): Boolean {
+        val tries = buildList {
+            if (Build.VERSION.SDK_INT >= 34) {
+                add(Intent("android.health.connect.action.MANAGE_HEALTH_PERMISSIONS").putExtra(Intent.EXTRA_PACKAGE_NAME, context.packageName))
+                add(Intent("android.health.connect.action.HEALTH_HOME_SETTINGS"))
+            } else add(Intent("androidx.health.ACTION_HEALTH_CONNECT_SETTINGS"))
+            add(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
+        }
+        return tries.any { i -> runCatching { context.startActivity(i) }.isSuccess }
+    }
+
+    /**
+     * Reads today and yesterday for every habit that follows Health Connect, and saves what changed.
+     * With [history], a measured habit (steps, sleep...) that was just linked also gets its past 30 days, once.
+     * Returns what it found today, one [Reading] per habit.
+     */
+    suspend fun sync(context: Context, days: Int = 2, history: Boolean = true): List<Reading> {
         val c = context.applicationContext
-        if (status(c) != Status.READY) return
+        if (status(c) != Status.READY) return emptyList()
         Store.awaitReady(c)
         val habits = Store.data.value.activeHabits.filter { it.isAuto }
-        if (habits.isEmpty()) return
+        if (habits.isEmpty()) return emptyList()
         val granted = granted(c)
         val today = LocalDate.now()
         val values = mutableListOf<Triple<String, LocalDate, Double>>()
+        val report = mutableListOf<Reading>()
+        val past = mutableMapOf<String, List<Pair<LocalDate, Double>>>()
+        val filled = mutableListOf<String>()
         for (h in habits) {
             val perm = permissionFor(h.health) ?: continue
-            if (perm !in granted) continue
+            if (perm !in granted) { report += Reading(h.id, h.health, Reading.State.NOT_ALLOWED); continue }
             for (k in 0 until days) {
                 val day = today.minusDays(k.toLong())
-                if (day.isBefore(h.startDate)) continue
-                read(c, h.health, day)?.let { values += Triple(h.id, day, it) }
+                val result = if (day.isBefore(h.startDate)) null else read(c, h.health, day)
+                val value = result?.getOrNull()
+                if (value != null) values += Triple(h.id, day, value)
+                if (k == 0) report += Reading(
+                    h.id, h.health,
+                    when {
+                        result?.isFailure == true -> Reading.State.FAILED
+                        value == null || value <= 0.0 -> Reading.State.NO_DATA
+                        else -> Reading.State.FOUND
+                    },
+                    value,
+                )
+            }
+            val key = "${h.id}:${h.health}"
+            if (history && h.isMeasured && !h.startDate.isAfter(today) && !Prefs.isHealthFilled(key)) {
+                val results = (0L until HISTORY_DAYS).map { k -> today.minusDays(k).let { it to read(c, h.health, it) } }
+                val found = results.mapNotNull { (day, r) -> r.getOrNull()?.takeIf { it > 0.0 }?.let { day to it } }
+                // nothing there yet (the health app may still be sending it) or a failed read: try again next time
+                if (found.isNotEmpty()) past[h.id] = found
+                if (found.isNotEmpty() && results.none { it.second.isFailure }) filled += key
             }
         }
-        if (values.isEmpty()) return
+        // Allowed but never switched on here, for example after restoring a backup: keep it fresh from now on.
+        if (!Prefs.healthOn && report.any { it.state != Reading.State.NOT_ALLOWED }) {
+            Prefs.setHealthOn(c, true)
+            runCatching { schedule(c) }
+        }
+        if (values.isEmpty() && past.isEmpty()) return report
         val now = System.currentTimeMillis()
         Store.update { d ->
-            values.fold(d) { acc, (id, day, v) -> acc.habit(id)?.let { Actions.setFromHealth(acc, it, day, v, now) } ?: acc }
+            val recent = values.fold(d) { acc, (id, day, v) -> acc.habit(id)?.let { Actions.setFromHealth(acc, it, day, v, now) } ?: acc }
+            past.entries.fold(recent) { acc, (id, found) -> Actions.fillHistory(acc, id, found, now) }
         }
+        if (filled.isNotEmpty()) Prefs.addHealthFilled(c, filled)
+        return report
     }
 
     /**
@@ -227,7 +287,7 @@ class HealthWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     override suspend fun doWork(): Result {
         Prefs.load(applicationContext)
         if (!Prefs.healthOn) return Result.success()
-        runCatching { Health.sync(applicationContext) }
+        runCatching { Health.sync(applicationContext, history = false) }
         return Result.success()
     }
 }

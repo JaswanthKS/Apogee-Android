@@ -1,6 +1,7 @@
 package app.apogeehabits.core
 
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 /**
  * Every change the app can make, as pure functions: old data in, new data out.
@@ -33,7 +34,7 @@ object Actions {
     }
 
     fun addAmount(d: AppData, h: Habit, day: LocalDate, delta: Double, now: Long): AppData =
-        setEntry(d, h.id, day, now) { e -> e.copy(value = (e.value + delta).coerceAtLeast(0.0), skipped = false, auto = false) }
+        if (h.isMeasured) d else setEntry(d, h.id, day, now) { e -> e.copy(value = (e.value + delta).coerceAtLeast(0.0), skipped = false, auto = false) }
 
     fun setAmount(d: AppData, h: Habit, day: LocalDate, value: Double, now: Long): AppData =
         setEntry(d, h.id, day, now) { e -> e.copy(value = value.coerceAtLeast(0.0), skipped = false, auto = false) }
@@ -45,6 +46,71 @@ object Actions {
         if (cur != null && cur.auto && cur.value == value) return d
         if (cur == null && value <= 0.0) return d
         return setEntry(d, h.id, day, now) { e -> e.copy(value = value, auto = true) }
+    }
+
+    private val stepsInName = Regex("""(\d{1,3}(?:[,. ]\d{3})+|\d+(?:\.\d+)?)\s*(k)?\s*steps\b""", RegexOption.IGNORE_CASE)
+
+    /** The daily step goal in a habit's name ("Walk 10,000 steps", "10k steps") when it isn't linked to Health Connect yet. */
+    fun stepGoalInName(h: Habit): Double? {
+        if (h.archived || h.isAuto || (h.kind != HabitKind.CHECK && h.kind != HabitKind.AMOUNT)) return null
+        return stepsIn(h.name)
+    }
+
+    private fun stepsIn(name: String): Double? {
+        val m = stepsInName.find(name) ?: return null
+        val raw = m.groupValues[1]
+        val k = m.groupValues[2].isNotEmpty()
+        val n = (if (k) raw else raw.filter { it.isDigit() }).toDoubleOrNull() ?: return null
+        return (if (k) n * 1000 else n).takeIf { it in 500.0..100_000.0 }
+    }
+
+    /**
+     * The target to show when a habit starts following [source]: the steps in its name, else the number
+     * the person typed ([typed]) if it makes sense for that kind of data, else the usual one.
+     */
+    fun targetFor(name: String, source: HealthSource, typed: Double?): Double {
+        if (source == HealthSource.STEPS) stepsIn(name)?.let { return it }
+        val usual = source.defaultTarget
+        return typed?.takeIf { it > usual / 5 && it < usual * 5 } ?: usual
+    }
+
+    /**
+     * Fills in the days before a measured habit was linked. The habit then starts on the first day that has data,
+     * so its grid and streak begin with real history. Skipped days and bigger numbers typed by hand stay.
+     */
+    fun fillHistory(d: AppData, id: String, values: List<Pair<LocalDate, Double>>, now: Long): AppData {
+        val h = d.habit(id)?.takeIf { it.isMeasured } ?: return d
+        val days = values.filter { it.second > 0.0 && d.entry(id, it.first)?.skipped != true }.sortedBy { it.first }
+        val first = days.firstOrNull()?.first ?: return d
+        var start = h.startDate
+        if (first.isBefore(start)) {
+            val back = ChronoUnit.DAYS.between(first, start)
+            // "Every N days" counts from the start, so move it by whole rounds to keep the same days due
+            val every = if (h.schedule.repeat == Repeat.EVERY_N_DAYS) h.schedule.every.coerceAtLeast(1) else 1
+            start = start.minusDays(back - back % every)
+        }
+        val moved = if (start == h.startDate) d else d.copy(habits = d.habits.map { if (it.id == id) it.copy(startDate = start) else it }).stamp(now)
+        return days.filter { !it.first.isBefore(start) }.fold(moved) { acc, (day, v) -> setFromHealth(acc, h, day, v, now) }
+    }
+
+    /**
+     * Turns a hand-ticked steps habit into one that Health Connect fills in.
+     * Days already ticked become full days, so the history and the streak stay as they were.
+     */
+    fun followSteps(d: AppData, id: String, now: Long): AppData {
+        val h = d.habit(id) ?: return d
+        val goal = stepGoalInName(h) ?: return d
+        val linked = h.copy(
+            kind = HabitKind.AMOUNT, goal = Goal.AT_LEAST, target = goal, unit = HealthSource.STEPS.unit,
+            step = HealthSource.STEPS.step, health = HealthSource.STEPS,
+        )
+        val days = d.entriesOf(id).mapValues { (_, e) ->
+            if (HabitMath.isComplete(h, e) && e.value < goal) e.copy(value = goal, updatedAt = now) else e
+        }
+        return d.copy(
+            habits = d.habits.map { if (it.id == id) linked else it },
+            entries = if (days.isEmpty()) d.entries else d.entries + (id to days),
+        ).stamp(now)
     }
 
     fun toggleStep(d: AppData, h: Habit, day: LocalDate, itemId: String, now: Long): AppData =

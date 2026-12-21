@@ -35,14 +35,14 @@ enum class TimeOfDay(val label: String) {
  * Health Connect data that can fill an [HabitKind.AMOUNT] habit on its own.
  * [unit] is what the habit shows; [defaultTarget] is used when the habit is created.
  */
-enum class HealthSource(val label: String, val unit: String, val defaultTarget: Double, val step: Double, val atMost: Boolean = false) {
+enum class HealthSource(val label: String, val unit: String, val defaultTarget: Double, val step: Double, val atMost: Boolean = false, val measured: Boolean = false) {
     NONE("Off", "", 0.0, 1.0),
-    STEPS("Steps", "steps", 8000.0, 500.0),
-    EXERCISE("Exercise minutes", "min", 30.0, 5.0),
-    SLEEP("Sleep", "h", 7.5, 0.5),
+    STEPS("Steps", "steps", 8000.0, 500.0, measured = true),
+    EXERCISE("Exercise minutes", "min", 30.0, 5.0, measured = true),
+    SLEEP("Sleep", "h", 7.5, 0.5, measured = true),
     WATER("Water", "ml", 2000.0, 250.0),
-    DISTANCE("Distance", "km", 5.0, 0.5),
-    ACTIVE_CALORIES("Active calories", "kcal", 400.0, 50.0),
+    DISTANCE("Distance", "km", 5.0, 0.5, measured = true),
+    ACTIVE_CALORIES("Active calories", "kcal", 400.0, 50.0, measured = true),
     // Food you log in Google Health (or any app that writes nutrition to Health Connect).
     CALORIES_IN("Calories eaten", "kcal", 2000.0, 100.0, atMost = true),
     PROTEIN("Protein", "g", 100.0, 10.0),
@@ -112,6 +112,8 @@ data class Habit(
 ) {
     val isQuit: Boolean get() = kind == HabitKind.QUIT
     val isAuto: Boolean get() = kind == HabitKind.AMOUNT && health != HealthSource.NONE
+    /** Counted by a phone or watch, so tapping "+" would only add something that never happened. Water and food are still logged by hand. */
+    val isMeasured: Boolean get() = isAuto && health.measured
 }
 
 /** One day of one habit. Missing entry = nothing logged. */

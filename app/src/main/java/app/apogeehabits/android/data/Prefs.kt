@@ -45,6 +45,10 @@ object Prefs {
     /** Water logged in the app is also written to Health Connect (off until the person turns it on). */
     var healthWriteWater by mutableStateOf(false); private set
 
+    /** Habits (id:source) whose past 30 days were already read from Health Connect, so it happens once. */
+    private var healthFilled = emptySet<String>()
+    fun isHealthFilled(key: String) = key in healthFilled
+
     fun load(context: Context) {
         if (loaded) return
         loaded = true
@@ -67,6 +71,7 @@ object Prefs {
         haptics = p.getBoolean("haptics", true)
         welcomed = p.getBoolean("welcomed", false)
         healthOn = p.getBoolean("healthOn", false)
+        healthFilled = p.getStringSet("healthFilled", null)?.toSet() ?: emptySet()
         healthWriteWater = p.getBoolean("healthWriteWater", false)
     }
 
@@ -101,6 +106,7 @@ object Prefs {
     fun setHaptics(c: Context, v: Boolean) { haptics = v; edit(c) { putBoolean("haptics", v) } }
     fun setWelcomed(c: Context, v: Boolean) { welcomed = v; edit(c) { putBoolean("welcomed", v) } }
     fun setHealthOn(c: Context, v: Boolean) { healthOn = v; edit(c) { putBoolean("healthOn", v) } }
+    fun addHealthFilled(c: Context, keys: Collection<String>) { healthFilled = healthFilled + keys; edit(c) { putStringSet("healthFilled", healthFilled) } }
     fun setHealthWriteWater(c: Context, v: Boolean) { healthWriteWater = v; edit(c) { putBoolean("healthWriteWater", v) } }
 
     /** Is [minute] (after midnight) inside the quiet hours? Handles hours that cross midnight. */

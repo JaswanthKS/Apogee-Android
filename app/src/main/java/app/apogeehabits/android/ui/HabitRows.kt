@@ -199,7 +199,7 @@ fun CheckButton(done: Boolean, color: Color, dim: Boolean = false, onClick: () -
     }
 }
 
-/** − and + for amount habits, with a ring showing how far along today is. */
+/** − and + for amount habits, with a ring showing how far along today is. Measured habits (steps, sleep) only show the ring. */
 @Composable
 fun AmountButtons(item: DayItem, color: Color, onAdd: () -> Unit, onMinus: () -> Unit) {
     val h = item.habit
@@ -221,10 +221,11 @@ fun AmountButtons(item: DayItem, color: Color, onAdd: () -> Unit, onMinus: () ->
             val full = item.done && h.goal == Goal.AT_LEAST
             Box(
                 Modifier.size(40.dp).clip(CircleShape).background(if (full) color else lerp(cardColor(), color, 0.14f))
-                    .clickable(role = Role.Button, onClick = onAdd),
+                    .let { if (h.isMeasured) it else it.clickable(role = Role.Button, onClick = onAdd) },
                 contentAlignment = Alignment.Center,
             ) {
                 if (full) PathIcon(Icons24.CHECK, onColorOf(color), 20.dp, 2.6f)
+                else if (h.isMeasured) Text("${(item.progress * 100).toInt().coerceIn(0, 999)}%", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = ringColor, maxLines = 1)
                 else PathIcon(Icons24.PLUS, color, 20.dp, 2.4f)
             }
         }

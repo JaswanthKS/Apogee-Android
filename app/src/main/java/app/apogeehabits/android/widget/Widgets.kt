@@ -122,12 +122,12 @@ private fun c(color: Long) = ColorProvider(Color(color.toInt()))
 private fun CheckCircle(item: WearItem, size: Int = 30) {
     val color = Color(item.color.toInt())
     val mod = GlanceModifier.size(size.dp).cornerRadius((size / 2).dp)
-    val tap = if (item.kind == HabitKind.QUIT) GlanceModifier else GlanceModifier.clickable(actionRunCallback<LogFromWidget>(actionParametersOf(KeyHabit to item.id)))
+    val tap = if (item.kind == HabitKind.QUIT || item.measured) GlanceModifier else GlanceModifier.clickable(actionRunCallback<LogFromWidget>(actionParametersOf(KeyHabit to item.id)))
     Box(mod.background(if (item.done) ColorProvider(color) else ColorProvider(color.copy(alpha = 0.18f))).then(tap), contentAlignment = Alignment.Center) {
         Text(
             when {
                 item.done -> "✓"
-                item.kind == HabitKind.AMOUNT -> "+"
+                item.kind == HabitKind.AMOUNT -> if (item.measured) "" else "+"
                 item.kind == HabitKind.QUIT -> "${item.quitDays}"
                 else -> ""
             },

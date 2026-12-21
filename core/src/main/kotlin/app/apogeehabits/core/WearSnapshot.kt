@@ -24,6 +24,8 @@ data class WearItem(
     val quitDays: Int = 0,
     val auto: Boolean = false,
     val subtitle: String = "",
+    /** Steps, sleep...: counted by the phone or watch, so there is no "+". */
+    val measured: Boolean = false,
 )
 
 data class WearSnapshot(val date: LocalDate, val items: List<WearItem>, val done: Int, val total: Int, val tasksLeft: Int = 0) {
@@ -46,7 +48,7 @@ data class WearSnapshot(val date: LocalDate, val items: List<WearItem>, val done
             }
             return WearItem(
                 h.id, h.name, h.icon, h.color, h.kind, done, progress, entry?.value ?: 0.0, h.target, h.unit, h.step,
-                quitDays, h.isAuto, sub,
+                quitDays, h.isAuto, sub, h.isMeasured,
             )
         }
     }
@@ -60,7 +62,7 @@ object WearCodec {
                 linkedMapOf(
                     "id" to it.id, "name" to it.name, "icon" to it.icon, "color" to it.color, "kind" to it.kind.name,
                     "done" to it.done, "progress" to it.progress, "value" to it.value, "target" to it.target,
-                    "unit" to it.unit, "step" to it.step, "quitDays" to it.quitDays, "auto" to it.auto, "sub" to it.subtitle,
+                    "unit" to it.unit, "step" to it.step, "quitDays" to it.quitDays, "auto" to it.auto, "sub" to it.subtitle, "measured" to it.measured,
                 )
             },
         ),
@@ -75,7 +77,7 @@ object WearCodec {
                     it.str("id"), it.str("name"), it.str("icon"), it.lng("color"),
                     HabitKind.values().firstOrNull { k -> k.name == it.str("kind") } ?: HabitKind.CHECK,
                     it.bool("done"), it.dbl("progress"), it.dbl("value"), it.dbl("target"), it.str("unit"),
-                    it.dbl("step", 1.0), it.int("quitDays"), it.bool("auto"), it.str("sub"),
+                    it.dbl("step", 1.0), it.int("quitDays"), it.bool("auto"), it.str("sub"), it.bool("measured"),
                 )
             },
             m.int("done"), m.int("total"), m.int("tasksLeft"),

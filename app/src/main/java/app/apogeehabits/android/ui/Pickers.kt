@@ -182,7 +182,8 @@ fun DaySheet(vm: AppViewModel, habitId: String, day: LocalDate, onClose: () -> U
                     if ((i == 1) != item.done) vm.tap(h, day)
                 })
                 HabitKind.AMOUNT -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    FilledTonalIconButton(onClick = { vm.add(h, day, -h.step) }, modifier = Modifier.size(52.dp)) { PathIcon(Icons24.MINUS, MaterialTheme.colorScheme.onSecondaryContainer, 22.dp, 2.2f) }
+                    // measured days are corrected by tapping the number
+                    if (!h.isMeasured) FilledTonalIconButton(onClick = { vm.add(h, day, -h.step) }, modifier = Modifier.size(52.dp)) { PathIcon(Icons24.MINUS, MaterialTheme.colorScheme.onSecondaryContainer, 22.dp, 2.2f) }
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                         TextButton(onClick = { number = true }) {
                             Text(Format.number(e?.value ?: 0.0), fontSize = 40.sp, fontWeight = FontWeight.ExtraBold, color = color)
@@ -192,7 +193,7 @@ fun DaySheet(vm: AppViewModel, habitId: String, day: LocalDate, onClose: () -> U
                             fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    FilledTonalIconButton(onClick = { vm.add(h, day, h.step) }, modifier = Modifier.size(52.dp)) { PathIcon(Icons24.PLUS, MaterialTheme.colorScheme.onSecondaryContainer, 22.dp, 2.2f) }
+                    if (!h.isMeasured) FilledTonalIconButton(onClick = { vm.add(h, day, h.step) }, modifier = Modifier.size(52.dp)) { PathIcon(Icons24.PLUS, MaterialTheme.colorScheme.onSecondaryContainer, 22.dp, 2.2f) }
                 }
                 HabitKind.CHECKLIST -> if (h.checklist.isEmpty()) {
                     ConnectedButtonGroup(listOf("Not done", "Done"), if (item.done) 1 else 0, { i -> if ((i == 1) != item.done) vm.tap(h, day) })

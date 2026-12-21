@@ -265,7 +265,7 @@ object Reminders {
         }
         val actions = mutableListOf<NotificationCompat.Action>()
         when (h.kind) {
-            HabitKind.AMOUNT -> actions += NotificationCompat.Action(0, "+${Format.withUnit(h.step, h.unit)}", actionIntent(c, ACTION_ADD, h.id))
+            HabitKind.AMOUNT -> if (!h.isMeasured) actions += NotificationCompat.Action(0, "+${Format.withUnit(h.step, h.unit)}", actionIntent(c, ACTION_ADD, h.id))
             HabitKind.CHECK, HabitKind.CHECKLIST -> actions += NotificationCompat.Action(0, "Done", actionIntent(c, ACTION_DONE, h.id))
             HabitKind.QUIT -> Unit
         }

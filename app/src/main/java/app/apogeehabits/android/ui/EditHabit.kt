@@ -64,6 +64,7 @@ import app.apogeehabits.android.Route
 import app.apogeehabits.android.data.Prefs
 import app.apogeehabits.android.data.Reminders
 import app.apogeehabits.android.health.Health
+import app.apogeehabits.core.Actions
 import app.apogeehabits.core.Category
 import app.apogeehabits.core.ChecklistItem
 import app.apogeehabits.core.Format
@@ -116,6 +117,7 @@ fun EditHabitScreen(vm: AppViewModel, id: String?, template: Int, notify: Notify
     val isNew = id == null
     var h by remember(id) { mutableStateOf(original) }
     val steps = remember(id) { mutableStateListOf<ChecklistItem>().apply { addAll(original.checklist) } }
+    var typedTarget by remember(id) { mutableStateOf(false) }
     var targetText by remember(id) { mutableStateOf(Format.number(original.target).replace(",", "")) }
     var stepText by remember(id) { mutableStateOf(Format.number(original.step).replace(",", "")) }
     var costText by remember(id) { mutableStateOf(if (original.costPerDay > 0) Format.number(original.costPerDay).replace(",", "") else "") }
@@ -153,17 +155,24 @@ fun EditHabitScreen(vm: AppViewModel, id: String?, template: Int, notify: Notify
             health = if (h.kind == HabitKind.AMOUNT) h.health else HealthSource.NONE,
             quitSince = if (h.kind == HabitKind.QUIT && h.quitSince == 0L) System.currentTimeMillis() else h.quitSince,
         )
-        vm.save(final)
-        if (final.isAuto) {
+        fun done() {
+            notify(if (isNew) "${final.name} added" else "Saved", null)
+            close()
+        }
+        if (!final.isAuto) { vm.save(final); done() }
+        else {
+            vm.saveAndSync(final)
             Prefs.setHealthOn(context, true)
             Health.schedule(context)
             val perm = Health.permissionFor(final.health)
-            if (Health.status(context) == Health.Status.READY && perm != null) scope.launch {
-                if (perm !in Health.granted(context)) healthPermission.launch(setOf(perm, Health.BACKGROUND))
+            // Ask before this page closes: closing it first could cancel the question
+            scope.launch {
+                if (Health.status(context) == Health.Status.READY && perm != null && perm !in Health.granted(context)) {
+                    runCatching { healthPermission.launch(setOf(perm, Health.BACKGROUND)) }
+                }
+                done()
             }
         }
-        notify(if (isNew) "${final.name} added" else "Saved", null)
-        close()
     }
 
     Column(Modifier.fillMaxSize().imePadding()) {
@@ -245,7 +254,7 @@ fun EditHabitScreen(vm: AppViewModel, id: String?, template: Int, notify: Notify
                     Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedTextField(
-                            targetText, { targetText = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(9) }, Modifier.weight(1f),
+                            targetText, { typedTarget = true; targetText = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(9) }, Modifier.weight(1f),
                             label = { Text(if (h.goal == Goal.AT_LEAST) "Target a day" else "Limit a day") }, singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), shape = RoundedCornerShape(16.dp),
                         )
@@ -274,8 +283,12 @@ fun EditHabitScreen(vm: AppViewModel, id: String?, template: Int, notify: Notify
                                 HealthSource.values().forEach { s ->
                                     DropdownMenuItem(text = { Text(s.label) }, onClick = {
                                         healthMenu = false
+                                        if (s != HealthSource.NONE && s != h.health) {
+                                            val typed = targetText.replace(',', '.').toDoubleOrNull()?.takeIf { typedTarget }
+                                            targetText = Format.number(Actions.targetFor(h.name, s, typed)).replace(",", "")
+                                            stepText = Format.number(s.step).replace(",", "")
+                                        }
                                         h = h.copy(health = s, unit = if (s != HealthSource.NONE) s.unit else h.unit, goal = if (s != HealthSource.NONE) (if (s.atMost) Goal.AT_MOST else Goal.AT_LEAST) else h.goal)
-                                        if (s != HealthSource.NONE) { targetText = Format.number(s.defaultTarget).replace(",", ""); stepText = Format.number(s.step).replace(",", "") }
                                     })
                                 }
                             }
