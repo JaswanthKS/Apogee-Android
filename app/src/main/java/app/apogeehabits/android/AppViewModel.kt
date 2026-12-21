@@ -87,6 +87,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun removeSlip(id: String) = Store.launch { Actions.removeSlip(it, id, now()) }
     fun save(h: Habit) = Store.launch { Actions.upsertHabit(it, h, now()) }
     fun followSteps(id: String) = Store.launch { Actions.followSteps(it, id, now()) }
+    /** Saves a habit that follows Health Connect and reads its numbers right away. */
+    fun saveAndSync(h: Habit) {
+        viewModelScope.launch {
+            Store.update { Actions.upsertHabit(it, h, now()) }
+            runCatching { Health.sync(getApplication<Application>()) }
+        }
+    }
     fun delete(id: String) = Store.launch { Actions.deleteHabit(it, id, now()) }
     fun archive(id: String, archived: Boolean) = Store.launch { Actions.setArchived(it, id, archived, now()) }
     fun reorder(ids: List<String>) = Store.launch { Actions.reorder(it, ids, now()) }

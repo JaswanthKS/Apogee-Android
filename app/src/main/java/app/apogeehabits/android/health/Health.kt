@@ -64,6 +64,8 @@ import java.util.concurrent.TimeUnit
  */
 object Health {
     private const val PROVIDER = "com.google.android.apps.healthdata"
+    /** Health Connect lets an app read up to 30 days from before it was allowed. */
+    private const val HISTORY_DAYS = 30L
     const val BACKGROUND = "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"
 
     fun permissionFor(s: HealthSource): String? = when (s) {
@@ -162,9 +164,10 @@ object Health {
 
     /**
      * Reads today and yesterday for every habit that follows Health Connect, and saves what changed.
+     * With [history], a measured habit (steps, sleep...) that was just linked also gets its past 30 days, once.
      * Returns what it found today, one [Reading] per habit.
      */
-    suspend fun sync(context: Context, days: Int = 2): List<Reading> {
+    suspend fun sync(context: Context, days: Int = 2, history: Boolean = true): List<Reading> {
         val c = context.applicationContext
         if (status(c) != Status.READY) return emptyList()
         Store.awaitReady(c)
@@ -174,6 +177,8 @@ object Health {
         val today = LocalDate.now()
         val values = mutableListOf<Triple<String, LocalDate, Double>>()
         val report = mutableListOf<Reading>()
+        val past = mutableMapOf<String, List<Pair<LocalDate, Double>>>()
+        val filled = mutableListOf<String>()
         for (h in habits) {
             val perm = permissionFor(h.health) ?: continue
             if (perm !in granted) { report += Reading(h.id, h.health, Reading.State.NOT_ALLOWED); continue }
@@ -192,17 +197,27 @@ object Health {
                     value,
                 )
             }
+            val key = "${h.id}:${h.health}"
+            if (history && h.isMeasured && !h.startDate.isAfter(today) && !Prefs.isHealthFilled(key)) {
+                val results = (0L until HISTORY_DAYS).map { k -> today.minusDays(k).let { it to read(c, h.health, it) } }
+                val found = results.mapNotNull { (day, r) -> r.getOrNull()?.takeIf { it > 0.0 }?.let { day to it } }
+                // nothing there yet (the health app may still be sending it) or a failed read: try again next time
+                if (found.isNotEmpty()) past[h.id] = found
+                if (found.isNotEmpty() && results.none { it.second.isFailure }) filled += key
+            }
         }
         // Allowed but never switched on here, for example after restoring a backup: keep it fresh from now on.
         if (!Prefs.healthOn && report.any { it.state != Reading.State.NOT_ALLOWED }) {
             Prefs.setHealthOn(c, true)
             runCatching { schedule(c) }
         }
-        if (values.isEmpty()) return report
+        if (values.isEmpty() && past.isEmpty()) return report
         val now = System.currentTimeMillis()
         Store.update { d ->
-            values.fold(d) { acc, (id, day, v) -> acc.habit(id)?.let { Actions.setFromHealth(acc, it, day, v, now) } ?: acc }
+            val recent = values.fold(d) { acc, (id, day, v) -> acc.habit(id)?.let { Actions.setFromHealth(acc, it, day, v, now) } ?: acc }
+            past.entries.fold(recent) { acc, (id, found) -> Actions.fillHistory(acc, id, found, now) }
         }
+        if (filled.isNotEmpty()) Prefs.addHealthFilled(c, filled)
         return report
     }
 
@@ -272,7 +287,7 @@ class HealthWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     override suspend fun doWork(): Result {
         Prefs.load(applicationContext)
         if (!Prefs.healthOn) return Result.success()
-        runCatching { Health.sync(applicationContext) }
+        runCatching { Health.sync(applicationContext, history = false) }
         return Result.success()
     }
 }

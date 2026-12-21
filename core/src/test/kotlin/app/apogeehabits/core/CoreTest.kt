@@ -248,6 +248,27 @@ fun everything() {
     fs = Actions.setFromHealth(fs, linked, today, 4321.0, now)
     check("follow steps fills today", fs.entry("walk", today)?.value == 4321.0)
 
+    check("measured ignores plus", Actions.tap(fs, linked, today, now) === fs && Actions.addAmount(fs, linked, today, 500.0, now) === fs)
+    val drink = habit("drink", HabitKind.AMOUNT, target = 2000.0).copy(health = HealthSource.WATER, step = 250.0)
+    check("water keeps plus", Actions.tap(AppData(habits = listOf(drink)), drink, today, now).entry("drink", today)?.value == 250.0)
+    check("target from name", Actions.targetFor("Walk 10,000 steps", HealthSource.STEPS, null) == 10000.0)
+    check("target typed", Actions.targetFor("Walk", HealthSource.STEPS, 6000.0) == 6000.0 && Actions.targetFor("Rest", HealthSource.SLEEP, 8.0) == 8.0)
+    check("target usual", Actions.targetFor("Drink", HealthSource.WATER, 8.0) == 2000.0 && Actions.targetFor("Walk", HealthSource.STEPS, null) == 8000.0)
+
+    val recent = linked.copy(startDate = today.minusDays(1))
+    var hist = AppData(habits = listOf(recent))
+    hist = Actions.setSkipped(hist, recent, today.minusDays(4), true, now)
+    hist = Actions.setAmount(hist, recent, today.minusDays(1), 12000.0, now)
+    hist = Actions.fillHistory(hist, "walk", listOf(today.minusDays(29) to 0.0, today.minusDays(6) to 9000.0, today.minusDays(4) to 7000.0, today.minusDays(1) to 11000.0), now)
+    check("history start", hist.habit("walk")?.startDate == today.minusDays(6))
+    check("history value", hist.entry("walk", today.minusDays(6))?.let { it.value == 9000.0 && it.auto } == true)
+    check("history keeps skip", hist.entry("walk", today.minusDays(4))?.let { it.skipped && it.value == 0.0 } == true)
+    check("history keeps bigger", hist.entry("walk", today.minusDays(1))?.value == 12000.0)
+    check("history empty", Actions.fillHistory(hist, "walk", emptyList(), now) === hist)
+    val third = recent.copy(schedule = Schedule(Repeat.EVERY_N_DAYS, every = 3))
+    val h3 = Actions.fillHistory(AppData(habits = listOf(third)), "walk", listOf(today.minusDays(6) to 9000.0), now).habit("walk")!!
+    check("history keeps rhythm", h3.startDate == today.minusDays(4) && HabitMath.scheduledOn(h3, today.minusDays(1)))
+
     assertEquals(problems.joinToString("\n"), 0L, failures.toLong())
 }
 }

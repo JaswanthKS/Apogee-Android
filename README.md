@@ -30,6 +30,7 @@ The app targets API 36 and uses the shared [core module](core/).
 - **Pause** a single habit, or use **Holiday mode** to pause every habit.
 - Fill in or edit any past day, and add notes to any day.
 - **Health Connect**: steps, exercise minutes, sleep, water, distance, active calories and food (calories, protein, carbs, fat) fill in amount habits on their own. Log meals in Google Health and Apogee reads the totals. This covers the Pixel Watch (through Fitbit / Google Health), Samsung Health, Google Fit and other apps.
+  - Linking a steps, sleep, exercise, distance or active-calories habit also fills in its past 30 days. These habits have no + button; tap a day to correct it.
   - Optional: **water you log in Apogee is written back** to Health Connect (Settings → Send water to Health Connect), so it shows in Google Health. Nothing else is written.
 
 **Quit habits** (from Quitzilla)

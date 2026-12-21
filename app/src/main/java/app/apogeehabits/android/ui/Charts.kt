@@ -55,9 +55,11 @@ fun cellColor(c: Cell, color: Color, track: Color): Color = when (c.state) {
     DayState.DONE -> color
     DayState.PARTIAL, DayState.OPEN -> if (c.level > 0f) color.copy(alpha = 0.25f + 0.5f * c.level.coerceIn(0f, 1f)) else track
     DayState.MISSED -> track
-    DayState.SKIPPED, DayState.PAUSED -> track.copy(alpha = 0.55f)
-    DayState.NOT_DUE -> track.copy(alpha = 0.45f)
-    DayState.FUTURE, DayState.BEFORE_START -> Color.Transparent
+    DayState.SKIPPED, DayState.PAUSED -> track.copy(alpha = track.alpha * 0.55f)
+    DayState.NOT_DUE -> track.copy(alpha = track.alpha * 0.45f)
+    // before the habit began: very faint, so a new habit still shows a whole grid
+    DayState.BEFORE_START -> track.copy(alpha = track.alpha * 0.4f)
+    DayState.FUTURE -> Color.Transparent
 }
 
 /**
