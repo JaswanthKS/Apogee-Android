@@ -58,13 +58,13 @@ import app.apogeehabits.core.Actions
 import app.apogeehabits.core.AppData
 import app.apogeehabits.core.HabitKind
 import app.apogeehabits.core.HabitMath
-import app.apogeehabits.core.WearItem
-import app.apogeehabits.core.WearSnapshot
+import app.apogeehabits.core.WidgetItem
+import app.apogeehabits.core.WidgetSnapshot
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.ZoneId
 
-/** All four home-screen widgets. They read today's list from [WearSnapshot] (also meant for a future watch app). */
+/** All four home-screen widgets. They read today's list from [WidgetSnapshot]. */
 object Widgets {
     suspend fun refreshAll(context: Context) {
         TodayWidget().updateAll(context)
@@ -77,11 +77,11 @@ object Widgets {
         Store.scope.launch { runCatching { refreshAll(context.applicationContext) } }
     }
 
-    suspend fun snapshot(context: Context): Pair<AppData, WearSnapshot> {
+    suspend fun snapshot(context: Context): Pair<AppData, WidgetSnapshot> {
         Prefs.load(context)
         Store.awaitReady(context)
         val d = Store.data.value
-        return d to WearSnapshot.build(d, LocalDate.now(), Prefs.weekStart, ZoneId.systemDefault(), System.currentTimeMillis())
+        return d to WidgetSnapshot.build(d, LocalDate.now(), Prefs.weekStart, ZoneId.systemDefault(), System.currentTimeMillis())
     }
 
     fun openApp(context: Context, habit: String? = null): Intent =
@@ -119,7 +119,7 @@ class LogFromWidget : ActionCallback {
 private fun c(color: Long) = ColorProvider(Color(color.toInt()))
 
 @Composable
-private fun CheckCircle(item: WearItem, size: Int = 30) {
+private fun CheckCircle(item: WidgetItem, size: Int = 30) {
     val color = Color(item.color.toInt())
     val mod = GlanceModifier.size(size.dp).cornerRadius((size / 2).dp)
     val tap = if (item.kind == HabitKind.QUIT || item.measured) GlanceModifier else GlanceModifier.clickable(actionRunCallback<LogFromWidget>(actionParametersOf(KeyHabit to item.id)))
@@ -147,7 +147,7 @@ class TodayWidget : GlanceAppWidget() {
     }
 
     @Composable
-    private fun TodayContent(context: Context, s: WearSnapshot) {
+    private fun TodayContent(context: Context, s: WidgetSnapshot) {
         Column(
             GlanceModifier.fillMaxSize().appWidgetBackground().background(GlanceTheme.colors.widgetBackground).cornerRadius(24.dp).padding(14.dp),
         ) {

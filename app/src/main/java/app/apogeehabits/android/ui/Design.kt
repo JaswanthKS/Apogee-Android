@@ -91,7 +91,6 @@ object Icons24 {
     const val PAUSE = "M8 5v14 M16 5v14"
     const val PLAY = "M7 5l12 7-12 7z"
     const val SHARE = "M12 4v12 M7.5 8.5L12 4l4.5 4.5 M5 14v6h14v-6"
-    const val WATCH = "M8 7h8a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z M9 7l1-4h4l1 4 M9 17l1 4h4l1-4"
     const val HEALTH = "M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z M7 11h2.5l1.5-2.5 2 5 1.5-2.5H17"
     const val WIDGET = "M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M16.5 13v7 M13 16.5h7"
     const val SPARK = "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"

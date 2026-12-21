@@ -17,7 +17,6 @@ android {
 
     defaultConfig {
         // Play app ID. It can't change after the first Play upload.
-        // A watch app added later must use the same applicationId.
         applicationId = "app.apogeehabits.android"
         minSdk = 26
         targetSdk = 36
